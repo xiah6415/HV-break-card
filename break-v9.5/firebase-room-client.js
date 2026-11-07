@@ -1,7 +1,7 @@
 /* Players read their seat view; acknowledged spectators receive a separate read-only projection. */
-const VERSION='13.1.0',base='https://www.gstatic.com/firebasejs/'+VERSION+'/';
 export async function firebaseServices(){
- const [App,A,D]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-database.js')]);
+ const sdk=new URL('./vendor/firebase/13.1.0/firebase-sdk.js',import.meta.url).href;
+ const {App,A,D}=await (globalThis.BreakOnlineLoader?BreakOnlineLoader.load(sdk,'連線服務'):import(sdk));
  const emulated=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('emulator')==='1';
  const config=emulated?{...BREAK_FIREBASE_CONFIG,projectId:'demo-break-multi',authDomain:'localhost',databaseURL:'https://demo-break-multi.firebaseio.com'}:BREAK_FIREBASE_CONFIG;
  const app=App.initializeApp(config),auth=A.getAuth(app),db=D.getDatabase(app);

@@ -1,0 +1,19 @@
+{
+  "version": "13.1.0",
+  "bundler": "esbuild 0.25.12",
+  "target": "es2020",
+  "sources": [
+    {
+      "url": "https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js",
+      "sha256": "5f9f6e699f201010941ff6e116b7dbfc5794ab7b4524875d1a734acdd2994d06"
+    },
+    {
+      "url": "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js",
+      "sha256": "72decbdf62edb7d86249db701206bf08a6ef694ac1a96105b9aac7c3cecb0d0d"
+    },
+    {
+      "url": "https://www.gstatic.com/firebasejs/13.1.0/firebase-database.js",
+      "sha256": "bc504fb116fb23a9df97ed976d1cd2758951c5cd778c628fb53dad7c6b8b47cc"
+    }
+  ]
+}

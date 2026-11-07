@@ -1,0 +1,7 @@
+/* Manual maintenance task. Normal site builds use the committed SDK bundle. */
+'use strict';
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process');
+(async()=>{const folder=path.resolve(__dirname,'../vendor/firebase/13.1.0'),manifest=require('../vendor/firebase/13.1.0/sources.json'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'break-firebase-sdk-'));
+try{for(const source of manifest.sources){const r=await fetch(source.url);if(!r.ok)throw Error('HTTP '+r.status);const raw=Buffer.from(await r.arrayBuffer());if(crypto.createHash('sha256').update(raw).digest('hex')!==source.sha256)throw Error('Official source checksum changed: '+source.url);fs.writeFileSync(path.join(temp,new URL(source.url).pathname.split('/').at(-1)),raw.toString().replaceAll('from"https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js"','from"./firebase-app.js"'));}
+fs.writeFileSync(path.join(temp,'entry.js'),"import * as App from './firebase-app.js';import * as A from './firebase-auth.js';import * as D from './firebase-database.js';export {App,A,D};");execFileSync('npx',['--yes','--package','esbuild@0.25.12','esbuild',path.join(temp,'entry.js'),'--bundle','--format=esm','--target=es2020','--minify','--legal-comments=eof','--outfile='+path.join(folder,'firebase-sdk.js')],{stdio:'inherit'});
+}finally{fs.rmSync(temp,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1});

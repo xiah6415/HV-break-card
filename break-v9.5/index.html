@@ -4021,6 +4021,21 @@ async function resolve(s,number){if(!/^\d{8,}$/.test(number))throw Error('請輸
 const api={day,format,reserve,lookup,resolve};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.BreakReplayNumbers=api;
 })(globalThis);
 
+/* Retry failed module downloads with a fresh URL; share successful imports. */
+(function(root){'use strict';
+function createLoader({importModule=url=>import(url),resolve=path=>new URL(path,document.baseURI).href,pause=()=>new Promise(r=>setTimeout(r,250)),nonce=()=>Date.now()+'-'+Math.random().toString(36).slice(2)}={}){
+ const cache=new Map();
+ function load(path,label='連線服務'){
+  const url=resolve(path);if(cache.has(url))return cache.get(url);
+  const pending=(async()=>{let last;for(let attempt=0;attempt<2;attempt++){try{if(attempt)await pause();return await importModule(attempt?url+(url.includes('?')?'&':'?')+'loadRetry='+nonce():url);}catch(error){last=error;}}
+   const error=new Error('連線檔案載入失敗（'+label+'），請稍後再試。');error.code='ONLINE_MODULE_LOAD_FAILED';error.cause=last;throw error;
+  })();cache.set(url,pending);pending.catch(()=>{if(cache.get(url)===pending)cache.delete(url);});return pending;
+ }
+ return {load};
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={createLoader};else root.BreakOnlineLoader=createLoader();
+})(globalThis);
+
 </script>
 <script>
 /* BREAK v9: deck input/validation. UMD, pinned library admission. */
@@ -5376,8 +5391,8 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
     if (OL.loading) return OL.loading;
     OL.loading = (async () => {
       $('olAnon').disabled = $('olGoogle').disabled = true; $('olAnon').textContent = '連線中…';
-      await import('./firebase-config.js');
-      const [mod,cloudModule,publicModule,profileModule,recordModule,agreementModule,researchModule] = await Promise.all([import('./firebase-room-client.js'),import('./cloud-decks.js'),import('./public-decks.js'),import('./player-profiles.js'),import('./cloud-match-records.js'),import('./player-agreement.js'),import('./research-matches.js')]);
+      await BreakOnlineLoader.load('./firebase-config.js','連線設定');
+      const [mod,cloudModule,publicModule,profileModule,recordModule,agreementModule,researchModule] = await Promise.all([['firebase-room-client.js','多人連線'],['cloud-decks.js','私人牌組'],['public-decks.js','公開牌組'],['player-profiles.js','個人資料'],['cloud-match-records.js','私人對局紀錄'],['player-agreement.js','玩家聲明'],['research-matches.js','研究分享']].map(([file,label])=>BreakOnlineLoader.load('./'+file,label)));
       const services = OL.services = await mod.firebaseServices();
       OL.profileModule=profileModule;OL.agreementModule=agreementModule;OL.agreement=new agreementModule.PlayerAgreement(services);
       OL.profiles=new profileModule.PlayerProfiles(services,uid=>{

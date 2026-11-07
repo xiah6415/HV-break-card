@@ -2122,8 +2122,8 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
     if (OL.loading) return OL.loading;
     OL.loading = (async () => {
       $('olAnon').disabled = $('olGoogle').disabled = true; $('olAnon').textContent = '連線中…';
-      await import('./firebase-config.js');
-      const [mod,cloudModule,publicModule,profileModule,recordModule,agreementModule,researchModule] = await Promise.all([import('./firebase-room-client.js'),import('./cloud-decks.js'),import('./public-decks.js'),import('./player-profiles.js'),import('./cloud-match-records.js'),import('./player-agreement.js'),import('./research-matches.js')]);
+      await BreakOnlineLoader.load('./firebase-config.js','連線設定');
+      const [mod,cloudModule,publicModule,profileModule,recordModule,agreementModule,researchModule] = await Promise.all([['firebase-room-client.js','多人連線'],['cloud-decks.js','私人牌組'],['public-decks.js','公開牌組'],['player-profiles.js','個人資料'],['cloud-match-records.js','私人對局紀錄'],['player-agreement.js','玩家聲明'],['research-matches.js','研究分享']].map(([file,label])=>BreakOnlineLoader.load('./'+file,label)));
       const services = OL.services = await mod.firebaseServices();
       OL.profileModule=profileModule;OL.agreementModule=agreementModule;OL.agreement=new agreementModule.PlayerAgreement(services);
       OL.profiles=new profileModule.PlayerProfiles(services,uid=>{

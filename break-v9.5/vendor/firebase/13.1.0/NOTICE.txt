@@ -1,0 +1,4 @@
+Firebase JavaScript SDK 13.1.0
+Copyright Google LLC and contributors. Licensed under Apache License 2.0.
+Official ESM sources are listed with SHA256 in sources.json.
+The app/auth/database modules were bundled together with esbuild 0.25.12 for same-origin delivery; internal app imports were made relative before bundling. Upstream license notices are retained in firebase-sdk.js.

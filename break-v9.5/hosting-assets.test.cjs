@@ -9,5 +9,6 @@ for(const [code,asset]of Object.entries(manifest))for(const type of ['full','thu
  const file='break-v9.5/'+asset[type];assert.ok(files.has(file),`${code} ${type} missing from upload: ${file}`);count++;
 }
 assert.ok(files.has('break-v9.5/index.html'));
+assert.ok(files.has('break-v9.5/vendor/firebase/13.1.0/firebase-sdk.js'),'same-origin Firebase SDK must be published');
 for(const file of ['index.html','break-v9.5/database.rules.json','break-v9.5/home-route-e2e.cjs','break-v9.5/e2e.js'])assert.ok(!files.has(file),file+' must not be published');
 assert.equal(count,1082);console.log('Hosting upload list: all 541 full images + 541 thumbnails included; source/test/rules exclusions preserved');
