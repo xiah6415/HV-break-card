@@ -21,7 +21,7 @@ const base=(process.env.HOME_BASE_URL||'http://127.0.0.1:5003').replace(/\/$/,''
    p.on('pageerror',e=>errors.push(e.message));
    p.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400)failed.push(r.url());});
    // Prevent the test from reaching production auth/database services.
-   await p.route('https://**/*',r=>r.abort());
+   await p.route('https://**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
    await require('./test-decks.cjs').seed(p);
    await p.goto(base+'/',{waitUntil:'domcontentloaded'});
    assert.equal(await p.title(),'BREAK 對練台');
