@@ -3,9 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+// Preserve the raw search/hash: Hosting redirects can re-encode escaped share codes.
+if (['haikyuu-playmat.web.app', 'haikyuu-playmat.firebaseapp.com', '127.0.0.1', 'localhost'].includes(location.hostname)
+    && /^\/(?:break-v9\.5(?:\/(?:index\.html)?)?|index\.html)$/.test(location.pathname)) {
+  location.replace('/' + location.search + location.hash);
+}
+// Hosting serves the same build at /; preserve the asset directory and file/GitHub entry points.
+if (location.pathname === '/' || location.pathname === '/index.html') {
+  const base = document.createElement('base');
+  base.href = '/break-v9.5/';
+  document.head.appendChild(base);
+}
+</script>
 <title>BREAK 對練台</title>
-<link rel="preload" as="image" href="img/ui/coin-heads-7fa122568f33.png">
-<link rel="preload" as="image" href="img/ui/coin-tails-4006bad17af0.png">
+<script>
+// Resolve after the base above; speculative HTML preloads otherwise use the root path.
+for (const image of ['coin-heads-7fa122568f33.png', 'coin-tails-4006bad17af0.png']) {
+  const preload = document.createElement('link');
+  preload.rel = 'preload'; preload.as = 'image'; preload.href = 'img/ui/' + image;
+  document.head.appendChild(preload);
+}
+</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
