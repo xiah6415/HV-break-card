@@ -1640,7 +1640,13 @@ class RoomAuthority{
   const uid=this.players[actor],last=Object.values(this.log).filter(x=>x.uid===uid).at(-1);
   out[uid]=JSON.stringify({term,revision,actor,epoch:this.match.epoch,pendingActor:r?.actor??null,undo:{canTurnRequest:this._canTurnUndo(actor),canRequest:!this.undoPending&&this.match._m.phase!=='finished'&&this._undoIndex(actor)>=0,pending:this.undoPending?{id:this.undoPending.id,byActor:this.undoPending.byActor,expiresAt:this.undoPending.expiresAt,target:copy(this.undoPending.target)}:null},view:this.match.view(actor),receipt:last?{cmdId:last.cmdId,ok:last.ok,error:last.error,...(last.preview?{preview:last.preview}:{})}:null});
  }return out;}
- spectatorView(term,revision){const a=this.match.view(0),b=this.match.view(1);a.players[1]=b.players[1];a.request=null;const statuses=[...(a.statuses||[]),...(b.statuses||[])];a.statuses=statuses.filter((s,i)=>statuses.findIndex(x=>JSON.stringify(x)===JSON.stringify(s))===i);return JSON.stringify({spectator:true,term,revision,actor:0,epoch:this.match.epoch,pendingActor:null,undo:null,receipt:null,view:a});}
+ spectatorView(term,revision){
+  const a=this.match.view(0),b=this.match.view(1);a.request=null;
+  // Only public data crosses the observer boundary, including effect sources.
+  for(const p of a.players)p.hand={count:Array.isArray(p.hand)?p.hand.length:p.hand.count};
+  a.statuses=(a.statuses||[]).map(s=>({...s,source:(b.statuses||[]).some(t=>t.id===s.id&&JSON.stringify(t.source)===JSON.stringify(s.source))?s.source:null}));
+  return JSON.stringify({spectator:true,handVisibility:'hidden',term,revision,actor:0,epoch:this.match.epoch,pendingActor:null,undo:null,receipt:null,view:a});
+ }
  bundle(term,revision,writer){return {term,revision,writer,matchId:this.config.id,checkpointJSON:JSON.stringify(this.checkpoint()),logJSON:JSON.stringify(this.log),views:this.views(term,revision),spectator:this.spectatorView(term,revision),updatedAt:Date.now()};}
 }
 module.exports={RoomAuthority};

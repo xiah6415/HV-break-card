@@ -793,6 +793,23 @@ body.playing .dock:not([data-mode="modal"]) .in{max-height:22vh}
 }
 
 .replay-controls{display:flex;flex-wrap:wrap;gap:6px}.replay-controls select{width:auto;min-width:80px}.replay-side{border:1px solid var(--line);padding:8px;border-radius:12px;margin:8px 0}.replay-side h4{margin:2px 0 8px}.replay-court{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.replay-area{min-width:0;border:1px solid var(--line);border-radius:8px;padding:4px;display:grid;justify-items:center}.replay-area>b,.replay-area>small{font-size:11px;overflow-wrap:anywhere}.replay-hand{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.replay-card{width:70px;max-width:100%;padding:2px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:7px}.replay-card img{width:100%;height:auto}.replay-card small{display:block;font-size:10px}.replay-card-detail{position:fixed;inset:5vh 8vw;background:var(--card);overflow:auto;z-index:400;border:2px solid var(--line);padding:12px;border-radius:12px}.replay-card-detail img{display:block;max-width:100%;max-height:60vh;margin:auto}#replayImport{max-width:180px}#replayPlayer [data-r-range]{width:100%}
+/* Read-only replay uses its own board; never applies body.playing or game controls. */
+.sheet[data-kind="replay"] .box{width:min(960px,100%);max-height:96dvh}
+.sheet[data-kind="replay"] .box>p.sub{margin:0;font-size:12px}
+.replay-table{--replay-slot:clamp(42px,6vh,60px);max-width:640px;margin:0 auto;min-width:0;background:var(--bg);padding:6px;border-radius:12px}
+.replay-table-side{min-width:0}.replay-player-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:12px;padding:5px 2px}.replay-player-bar b{margin-right:auto}.replay-player-bar strong{color:var(--court)}
+.replay-court-grid{display:grid;gap:3px}.replay-line{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.replay-far .replay-court-grid{display:flex;flex-direction:column-reverse}
+.replay-slot{height:var(--replay-slot);position:relative;border:1px solid var(--line);background:var(--surface);border-radius:6px;display:flex;justify-content:center;align-items:center;min-width:0;overflow:hidden}
+.replay-slot[data-r-role="receive"]{border-color:var(--teal)}.replay-slot[data-r-role="toss"]{border-color:var(--court)}.replay-slot[data-r-role="attack"]{border-color:var(--bad)}
+.replay-slot-label{position:absolute;top:2px;left:4px;font-size:10px;color:var(--muted);z-index:1}.replay-slot-empty{font-size:11px;color:var(--muted)}
+.replay-slot .replay-card{width:auto;height:calc(var(--replay-slot) - 8px);padding:0;border:0;background:transparent}.replay-slot .replay-card img{height:100%;width:auto;display:block}
+.replay-value{position:absolute;right:4px;top:3px;font-size:15px;font-weight:800;color:var(--court)}.replay-guts{position:absolute;right:1px;bottom:1px;min-height:24px;padding:3px 6px;border:0;border-radius:4px;background:var(--sunk);color:var(--ink);font-size:10px}
+.replay-pile{border:1px solid var(--line);border-radius:6px;background:var(--sunk);color:var(--ink);font-size:11px;min-width:0}.replay-net{text-align:center;border-block:2px solid var(--teal);padding:7px 3px;margin:6px 0;color:var(--court);font-weight:800;font-size:15px}
+.replay-hand-zone{min-width:0}.replay-hand-zone .replay-hand{flex-wrap:nowrap;overflow-x:auto;min-height:54px;padding:3px;margin:0}.replay-hand-zone .replay-card{flex:0 0 38px;width:38px;padding:0;align-self:flex-start}.replay-hand-zone .replay-card img{display:block}
+.replay-card-detail{background:var(--surface);color:var(--ink)}
+.replay-hidden{display:flex;align-items:center;gap:3px;min-height:54px;overflow:hidden}.replay-hidden>span:last-child{font-size:11px;white-space:nowrap;margin-left:auto}.spectator-back{display:inline-block;flex:0 0 18px;width:18px;height:27px;border-radius:3px;background:repeating-linear-gradient(45deg,var(--teal),var(--teal) 3px,var(--court) 3px,var(--court) 5px)}
+.spectator-cards .spectator-back{height:80%;width:auto;aspect-ratio:.7;flex-basis:auto}.replay-log{margin-top:8px}.replay-log .log{max-height:25vh}.replay-pile-detail{margin-top:8px}.replay-controls{position:sticky;top:0;z-index:4;background:var(--surface);padding-block:4px}.replay-controls .chip{min-height:36px}
+@media(max-width:600px){.sheet[data-kind="replay"]{padding:4px 4px 0}.sheet[data-kind="replay"] .box{padding:10px 8px;max-height:98dvh}.replay-controls{gap:4px}.replay-controls select{min-width:0;max-width:100%;font-size:12px}.replay-player-bar{font-size:11px;gap:4px 8px}.replay-table{padding:4px}.replay-slot-label{font-size:9px}}
 /* 中線：回合數／行動方／接球點數，窄螢幕分兩行保留左右操作。 */
 body.playing .net-zone:has(#rallyActions:not([hidden])){justify-content:center}
 body.playing .net-zone:has(#rallyActions:not([hidden])) .rally-status{flex:0 1 auto}
@@ -954,7 +971,7 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
       </div>
       <div id="olLobby" class="ol-list" hidden><p class="sub">資料回放：完賽後，雙方完整牌組與出牌操作會匿名公開供研究，不含暱稱、帳號及房號。</p>
         <div class="ol-me"><span class="ol-dot" id="olDot"></span><b id="olWho"></b><span class="ol-sp"></span><button class="chip" type="button" id="olLink" hidden>連結 Google</button><button class="chip" type="button" id="olLogout">登出</button></div>
-        <p class="sub">邀請朋友進行 1 對 1 對戰。觀戰模式可看見雙方手牌，請勿偷看正在對戰的牌友手牌。</p>
+        <p class="sub">邀請朋友進行 1 對 1 對戰。即時觀戰隱藏雙方手牌，只顯示張數；完賽後可透過回放研究雙方打法。</p>
         <button class="btn wide" type="button" id="olCreate" disabled>建立房間</button>
         <div class="ol-join"><input class="ol-input ol-code-input" id="olCode" maxlength="8" autocomplete="off" placeholder="房號" aria-label="8 碼房號"><button class="btn outline" type="button" id="olJoin" disabled>加入</button><button class="btn outline" type="button" id="olWatch" disabled>觀戰</button></div>
         <h2>房間</h2><p class="sub" id="olManagerHint" hidden>空房管理員：可關閉無玩家、無觀眾且未確認再戰的房間。</p><div class="ol-list" id="olRooms"></div>
@@ -1573,7 +1590,7 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
 
   const isSpectating=()=>!!OL.client?.spectating;
   const tablePlayerName=p=>isSpectating()?olNameOf(p===0?OL.meta?.p0:OL.meta?.p1):p===0?'你':oppName;
-  function spectatorHands(){return '<div class="spectator-hands">'+game.players.map((p,i)=>'<section class="spectator-hand" data-spectator-hand="'+i+'"><h3>'+esc(tablePlayerName(i))+'・手牌 '+p.hand.length+' 張</h3><div class="spectator-cards">'+p.hand.map(c=>'<button type="button" class="cbtn" data-card="'+c+'" aria-label="'+esc(nm(c))+'・查看卡片資訊">'+img(c)+'</button>').join('')+'</div></section>').join('')+'</div>';}
+  function spectatorHands(){return '<div class="spectator-hands">'+game.players.map((p,i)=>'<section class="spectator-hand" data-spectator-hand="'+i+'"><h3>'+esc(tablePlayerName(i))+'・手牌 '+p.hand.length+' 張（隱藏）</h3><div class="spectator-cards" aria-label="手牌隱藏，只顯示張數">'+Array.from({length:Math.min(p.hand.length,16)},()=>'<span class="spectator-back" aria-hidden="true"></span>').join('')+'</div></section>').join('')+'</div>';}
   function updateUndoButton() {
     $('undoBtn').disabled = !session?.status().enabled; $('undoBtn').hidden = isSpectating();$('rewindBtn').hidden=!OL.inGame||isSpectating();$('rewindBtn').disabled=!(session?.last?.undo?.canTurnRequest&&olCanSend()&&!OL.client?.pending);$('rewindBtn').title='對手同意後，回到你最近一次回合的開始';
     $('undoBtn').textContent = OL.inGame?'申請 Undo':'Undo';
@@ -1802,9 +1819,10 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
   function showReplay(record,options={}){
     if(options.privateUid&&OL.records?.uid!==options.privateUid)throw Error('帳號已變更');
     BreakMatchPilot.Replay.validate(record);openSheet('<h3 '+(options.privateUid?'id="privateRecordDetail"':'')+'>'+(options.privateUid?'私人資料回放':options.local?'本機資料回放':'匿名資料回放')+'</h3><p class="sub">'+(options.privateUid?'只有此Google帳號能查看，播放不會公開或提供AI研究。':options.local?'此紀錄保存在本機，播放不會公開。':'完賽後公開完整牌組；A／B為座位，無玩家身分。')+'這是資料重現，不是錄影。</p><div class="opts"><button class="chip" id="replayExport">下載回放資料</button><button class="chip" id="replayDecks">雙方牌組</button></div><div id="replayPlayer"></div>',()=>{replayPlayer?.destroy();replayPlayer=null;});
-    replayPlayer=BreakReplayUI.render($('replayPlayer'),record,{api:BreakMatchPilot.Replay,img:c=>img(c),name:no=>nm(no.replace(/^HV-?/,'')),logText:replayLog});
+    $('sheet').dataset.kind='replay';
+    replayPlayer=BreakReplayUI.render($('replayPlayer'),record,{api:BreakMatchPilot.Replay,img:c=>img(c),name:no=>nm(no.replace(/^HV-?/,'')),logText:replayLog,state:options.playbackState});
     $('replayExport').onclick=()=>downloadRecord('break-replay-'+record.id+'.json',JSON.stringify(record));
-    $('replayDecks').onclick=()=>{const rows=record.options.decks.map((d,i)=>{const counts={};for(const c of d)counts[c]=(counts[c]||0)+1;return '<h4>'+('AB'[i])+' · 40張</h4><div class="replay-hand">'+Object.entries(counts).map(([c,n])=>'<div class="replay-card">'+img(c.replace(/^HV-?/,''))+'<small>'+esc(nm(c.replace(/^HV-?/,'')))+' ×'+n+'</small></div>').join('')+'</div>';}).join('');openSheet('<h3 '+(options.privateUid?'id="privateRecordDetail"':'')+'>回放牌組</h3>'+rows+'<button class="chip" id="replayReturn">返回回放</button>');$('replayReturn').onclick=()=>showReplay(record,options);};
+    $('replayDecks').onclick=()=>{const playbackState=replayPlayer.getState();const rows=record.options.decks.map((d,i)=>{const counts={};for(const c of d)counts[c]=(counts[c]||0)+1;return '<h4>'+('AB'[i])+' · 40張</h4><div class="replay-hand">'+Object.entries(counts).map(([c,n])=>'<div class="replay-card">'+img(c.replace(/^HV-?/,''))+'<small>'+esc(nm(c.replace(/^HV-?/,'')))+' ×'+n+'</small></div>').join('')+'</div>';}).join('');openSheet('<h3 '+(options.privateUid?'id="privateRecordDetail"':'')+'>回放牌組</h3>'+rows+'<button class="chip" id="replayReturn">返回回放</button>');$('replayReturn').onclick=()=>showReplay(record,{...options,playbackState});};
   }
   window.addEventListener('break-replay-card',e=>{const no=e.detail;if(!no||!CL.card(no))return;const box=$('replayPlayer');if(box){const detail=document.createElement('div');detail.className='replay-card-detail';detail.innerHTML='<button class="chip" type="button">關閉卡片資訊</button>'+img(no.replace(/^HV-?/,''),true)+'<p>'+esc(DEF[no.replace(/^HV-?/,'')]?.[10]||'')+'</p>';box.append(detail);detail.querySelector('button').onclick=()=>detail.remove();}});
   async function openPublicReplays(){
@@ -2119,7 +2137,7 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
   $('olLogout').onclick = olRun(async () => { await OL.client.logout(); await OL.services.A.signOut(OL.services.auth); });
   $('olCreate').onclick = olRun(async () => { const { cards } = olDeck(); await OL.client.create({ title: cleanName(OL.client.name) + ' 的房間', deck: cards }); });
   const olJoin = code => olRun(async () => { const id = String(code || '').trim().toUpperCase(); if (!/^[A-Z0-9]{8}$/.test(id)) throw Error('房號是 8 碼英數字'); const { cards } = olDeck(); await OL.client.join(id, cards); });
-  function watchRoom(code){const id=String(code||'').trim().toUpperCase();if(!/^[A-Z0-9]{8}$/.test(id)){olToast('房號是 8 碼英數字');return;}openSheet('<h3>觀戰提醒</h3><p><strong>打牌開心自在，請勿偷看你的牌友手牌。</strong></p><p>觀戰會顯示雙方手牌，僅供交流與學習；若你正在參與這場對局，請不要使用其他帳號偷看。</p><button class="opt primary" id="confirmSpectate">我了解，進入觀戰</button><button class="opt" id="cancelSpectate">取消</button><p id="spectateError" role="alert"></p>');$('cancelSpectate').onclick=closeSheet;$('confirmSpectate').onclick=async()=>{const b=$('confirmSpectate');b.disabled=true;try{await OL.client.spectate(id,{accepted:true});closeSheet();}catch(e){if($('spectateError'))$('spectateError').textContent=olFriendly(e);b.disabled=false;}};}
+  function watchRoom(code){const id=String(code||'').trim().toUpperCase();if(!/^[A-Z0-9]{8}$/.test(id)){olToast('房號是 8 碼英數字');return;}openSheet('<h3>觀戰提醒</h3><p><strong>打牌開心自在，請勿偷看你的牌友手牌。</strong></p><p>即時觀戰隱藏雙方手牌，只顯示張數。你可以查看公開場地與出牌過程；完賽後可到匿名對局回放查看完整資料。</p><button class="opt primary" id="confirmSpectate">我了解，進入觀戰</button><button class="opt" id="cancelSpectate">取消</button><p id="spectateError" role="alert"></p>');$('cancelSpectate').onclick=closeSheet;$('confirmSpectate').onclick=async()=>{const b=$('confirmSpectate');b.disabled=true;try{await OL.client.spectate(id,{accepted:true});closeSheet();}catch(e){if($('spectateError'))$('spectateError').textContent=olFriendly(e);b.disabled=false;}};}
   $('olWatch').onclick=()=>watchRoom($('olCode').value);
   $('olJoin').onclick = () => olJoin($('olCode').value)();
   $('olCode').onkeydown = e => { if (e.key === 'Enter') olJoin($('olCode').value)(); };
