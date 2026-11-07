@@ -8,6 +8,7 @@ let interesting=0,score=-1;
 for(let i=0;i<record.frames.length;i++){const s=Replay.at(record,i).state,n=s.players.reduce((n,p)=>n+p.court.length*10+p.hand.length+p.court.reduce((n,c)=>n+c.guts.length,0),0);if(n>score){score=n;interesting=i;}}
 (async()=>{const browser=await T.browser();try{for(const size of T.sizes){
  const p=await browser.newPage({viewport:{width:size[0],height:size[1]}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ if(new URL(base).hostname!=='127.0.0.1'&&new URL(base).hostname!=='localhost')await p.route('https://**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
  await p.goto(base,{waitUntil:'domcontentloaded'});await p.locator('#openReplays').click();await p.locator('#replayImport').setInputFiles(file);await p.locator('[data-r-position]').waitFor();
  T.assert.equal(await p.locator('[data-r-perspective]').inputValue(),'both');T.assert.equal(await p.locator('[data-r-role]').count(),14);T.assert.equal(await p.locator('.replay-near').getAttribute('data-r-seat'),'0');
  const start=await p.locator('[data-r-position]').textContent();await p.locator('[data-r-next]').click();T.assert.notEqual(await p.locator('[data-r-position]').textContent(),start);await p.locator('[data-r-prev]').click();T.assert.equal(await p.locator('[data-r-position]').textContent(),start);
