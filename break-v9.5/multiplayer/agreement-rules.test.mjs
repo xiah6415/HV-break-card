@@ -5,7 +5,7 @@ try{
  await no(set(ref(own,'researchPublications/'+uid+'/s00'),pub));
  for(const db of [other,anon,guest]){await no(set(ref(db,'playerAgreements/'+uid),consent));await no(get(ref(db,'playerAgreements/'+uid)));}
  await no(set(ref(anon,'playerAgreements/agreement-anon'),consent));
- for(const patch of [{usage:false},{research:false},{version:2},{acceptedAt:1},{extra:true}])await no(set(ref(own,'playerAgreements/'+uid),{...consent,...patch}));
+ for(const patch of [{usage:false},{research:false},{version:3},{acceptedAt:1},{extra:true}])await no(set(ref(own,'playerAgreements/'+uid),{...consent,...patch}));
  await ok(set(ref(own,'playerAgreements/'+uid),consent));await ok(get(ref(own,'playerAgreements/'+uid)));
  await no(set(ref(own,'researchPublications/'+uid+'/s00'),pub));
  await env.withSecurityRulesDisabled(c=>set(ref(c.database(),'personalMatchIndex/'+uid+'/s00'),{recordId:'solo:test'}));

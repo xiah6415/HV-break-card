@@ -366,7 +366,7 @@
     "publicReplays": {
       "$id": {
         ".read": true,
-        ".write": "(!data.exists() && auth != null && auth.uid == root.child('archiveWriters').child($id).child('uid').val() && auth.uid == root.child('rooms').child(root.child('archiveWriters').child($id).child('room').val()).child('authority/uid').val() && root.child('rooms').child(root.child('archiveWriters').child($id).child('room').val()).child('meta/status').val() == 'finished' && root.child('archiveWriters').child($id).child('matchId').val() == root.child('rooms').child(root.child('archiveWriters').child($id).child('room').val()).child('bundle/matchId').val()) || (auth != null && auth.token.firebase.sign_in_provider == 'google.com' && root.child('researchWriters').child($id).child('uid').val() == auth.uid && (!newData.exists() || (!data.exists() && root.child('playerAgreements').child(auth.uid).child('version').val() == 1 && root.child('playerAgreements').child(auth.uid).child('usage').val() == true && root.child('playerAgreements').child(auth.uid).child('research').val() == true && root.child('playerAgreements').child(auth.uid).child('researchEnabled').val() == true && root.child('researchPublications').child(auth.uid).child(root.child('researchWriters').child($id).child('slot').val()).child('id').val() == $id)))",
+        ".write": "(!data.exists() && auth != null && auth.uid == root.child('archiveWriters').child($id).child('uid').val() && auth.uid == root.child('rooms').child(root.child('archiveWriters').child($id).child('room').val()).child('authority/uid').val() && root.child('rooms').child(root.child('archiveWriters').child($id).child('room').val()).child('meta/status').val() == 'finished' && root.child('archiveWriters').child($id).child('matchId').val() == root.child('rooms').child(root.child('archiveWriters').child($id).child('room').val()).child('bundle/matchId').val()) || (auth != null && auth.token.firebase.sign_in_provider == 'google.com' && root.child('researchWriters').child($id).child('uid').val() == auth.uid && (!newData.exists() || (!data.exists() && (root.child('playerAgreements').child(auth.uid).child('version').val() == 1 || root.child('playerAgreements').child(auth.uid).child('version').val() == 2) && root.child('playerAgreements').child(auth.uid).child('usage').val() == true && root.child('playerAgreements').child(auth.uid).child('research').val() == true && root.child('playerAgreements').child(auth.uid).child('researchEnabled').val() == true && (root.child('researchPublications').child(auth.uid).child(root.child('researchWriters').child($id).child('slot').val()).child('id').val() == $id || (root.child('playerAgreements').child(auth.uid).child('version').val() == 2 && root.child('researchHistory').child(auth.uid).child(root.child('researchWriters').child($id).child('slot').val()).child('id').val() == $id)))))",
         ".validate": "$id.matches(/^[a-f0-9]{32}$/) && newData.isString() && newData.val().length > 100 && newData.val().length <= 750000 && !newData.val().contains('\"uid\"') && !newData.val().contains('\"room\"') && !newData.val().contains('\"email\"') && !newData.val().contains('\"snapshot\"')"
       }
     },
@@ -377,7 +377,7 @@
       ],
       "$id": {
         ".read": true,
-        ".write": "(!data.exists() && root.child('publicReplays').child($id).exists() && auth != null && auth.uid == root.child('archiveWriters').child($id).child('uid').val() && auth.uid == root.child('rooms').child(root.child('archiveWriters').child($id).child('room').val()).child('authority/uid').val() && root.child('rooms').child(root.child('archiveWriters').child($id).child('room').val()).child('meta/status').val() == 'finished' && root.child('archiveWriters').child($id).child('matchId').val() == root.child('rooms').child(root.child('archiveWriters').child($id).child('room').val()).child('bundle/matchId').val()) || (auth != null && auth.token.firebase.sign_in_provider == 'google.com' && root.child('researchWriters').child($id).child('uid').val() == auth.uid && (!newData.exists() || (!data.exists() && root.child('playerAgreements').child(auth.uid).child('version').val() == 1 && root.child('playerAgreements').child(auth.uid).child('usage').val() == true && root.child('playerAgreements').child(auth.uid).child('research').val() == true && root.child('playerAgreements').child(auth.uid).child('researchEnabled').val() == true && root.child('researchPublications').child(auth.uid).child(root.child('researchWriters').child($id).child('slot').val()).child('id').val() == $id && root.child('publicReplays').child($id).exists())))",
+        ".write": "(!data.exists() && root.child('publicReplays').child($id).exists() && auth != null && auth.uid == root.child('archiveWriters').child($id).child('uid').val() && auth.uid == root.child('rooms').child(root.child('archiveWriters').child($id).child('room').val()).child('authority/uid').val() && root.child('rooms').child(root.child('archiveWriters').child($id).child('room').val()).child('meta/status').val() == 'finished' && root.child('archiveWriters').child($id).child('matchId').val() == root.child('rooms').child(root.child('archiveWriters').child($id).child('room').val()).child('bundle/matchId').val()) || (auth != null && auth.token.firebase.sign_in_provider == 'google.com' && root.child('researchWriters').child($id).child('uid').val() == auth.uid && (!newData.exists() || (!data.exists() && (root.child('playerAgreements').child(auth.uid).child('version').val() == 1 || root.child('playerAgreements').child(auth.uid).child('version').val() == 2) && root.child('playerAgreements').child(auth.uid).child('usage').val() == true && root.child('playerAgreements').child(auth.uid).child('research').val() == true && root.child('playerAgreements').child(auth.uid).child('researchEnabled').val() == true && (root.child('researchPublications').child(auth.uid).child(root.child('researchWriters').child($id).child('slot').val()).child('id').val() == $id || (root.child('playerAgreements').child(auth.uid).child('version').val() == 2 && root.child('researchHistory').child(auth.uid).child(root.child('researchWriters').child($id).child('slot').val()).child('id').val() == $id)) && root.child('publicReplays').child($id).exists())))",
         ".validate": "newData.hasChildren(['version','createdAt','rallies','winner','steps','mode','bytes'])",
         "version": {
           ".validate": "newData.val() == 1"
@@ -492,7 +492,7 @@
         ".write": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'google.com'",
         ".validate": "newData.hasChildren(['version','usage','research','researchEnabled','acceptedAt','updatedAt'])",
         "version": {
-          ".validate": "newData.val() == 1"
+          ".validate": "newData.val() == 2 || (newData.val() == 1 && (!data.exists() || data.val() == 1))"
         },
         "usage": {
           ".validate": "newData.val() == true"
@@ -538,13 +538,13 @@
     "researchWriters": {
       "$id": {
         ".read": "auth != null && (!data.exists() || data.child('uid').val() == auth.uid)",
-        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && ((!newData.exists() && data.child('uid').val() == auth.uid) || (!data.exists() && root.child('playerAgreements').child(auth.uid).child('version').val() == 1 && root.child('playerAgreements').child(auth.uid).child('usage').val() == true && root.child('playerAgreements').child(auth.uid).child('research').val() == true && root.child('playerAgreements').child(auth.uid).child('researchEnabled').val() == true && newData.child('uid').val() == auth.uid && root.child('researchPublications').child(auth.uid).child(newData.child('slot').val()).child('id').val() == $id && root.child('researchPublications').child(auth.uid).child(newData.child('slot').val()).child('recordId').val() == newData.child('recordId').val()))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && ((!newData.exists() && data.child('uid').val() == auth.uid) || (!data.exists() && (root.child('playerAgreements').child(auth.uid).child('version').val() == 1 || root.child('playerAgreements').child(auth.uid).child('version').val() == 2) && root.child('playerAgreements').child(auth.uid).child('usage').val() == true && root.child('playerAgreements').child(auth.uid).child('research').val() == true && root.child('playerAgreements').child(auth.uid).child('researchEnabled').val() == true && newData.child('uid').val() == auth.uid && ((root.child('researchPublications').child(auth.uid).child(newData.child('slot').val()).child('id').val() == $id && root.child('researchPublications').child(auth.uid).child(newData.child('slot').val()).child('recordId').val() == newData.child('recordId').val()) || (root.child('playerAgreements').child(auth.uid).child('version').val() == 2 && root.child('researchHistory').child(auth.uid).child(newData.child('slot').val()).child('id').val() == $id && root.child('researchHistory').child(auth.uid).child(newData.child('slot').val()).child('recordId').val() == newData.child('recordId').val()))))",
         ".validate": "$id.matches(/^[a-f0-9]{32}$/) && newData.hasChildren(['uid','slot','recordId'])",
         "uid": {
           ".validate": "newData.isString()"
         },
         "slot": {
-          ".validate": "newData.isString() && newData.val().matches(/^s[0-2][0-9]$/)"
+          ".validate": "newData.isString() && (newData.val().matches(/^s[0-2][0-9]$/) || newData.val().matches(/^r[a-f0-9]{64}$/))"
         },
         "recordId": {
           ".validate": "newData.isString() && newData.val().beginsWith('solo:')"
@@ -606,6 +606,30 @@
       "$uid": {
         ".read": "auth != null && auth.uid == $uid",
         ".write": false
+      }
+    },
+    "researchHistory": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'google.com'",
+        "$key": {
+          ".write": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'google.com' && (!newData.exists() || (!data.exists() && root.child('playerAgreements').child($uid).child('version').val() == 2 && root.child('playerAgreements').child($uid).child('usage').val() == true && root.child('playerAgreements').child($uid).child('research').val() == true && root.child('playerAgreements').child($uid).child('researchEnabled').val() == true && newData.child('recordId').val() == root.child('personalMatchIndex').child($uid).child(newData.child('sourceSlot').val()).child('recordId').val()))",
+          ".validate": "$key.matches(/^r[a-f0-9]{64}$/) && newData.hasChildren(['id','recordId','sourceSlot','createdAt'])",
+          "id": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)"
+          },
+          "recordId": {
+            ".validate": "newData.isString() && newData.val().beginsWith('solo:') && newData.val().length <= 160"
+          },
+          "sourceSlot": {
+            ".validate": "newData.isString() && newData.val().matches(/^s[0-2][0-9]$/)"
+          },
+          "createdAt": {
+            ".validate": "newData.val() == now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
     }
   }
