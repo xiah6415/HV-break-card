@@ -631,6 +631,27 @@
           }
         }
       }
+    },
+    "replayNumbers": {
+      ".read": true,
+      "$day": {
+        ".validate": "$day.matches(/^[0-9]{6}$/)",
+        "slots": {
+          "$seq": {
+            ".write": "auth != null && !data.exists() && newData.isString() && $seq.matches(/^[1-9][0-9]{0,6}$/) && ($seq == '1' || data.parent().child((newData.parent().parent().child('byId').child(newData.val()).val() - 1) + '').exists()) && root.child('publicReplays').child(newData.val()).exists() && (root.child('archiveWriters').child(newData.val()).child('uid').val() == auth.uid || root.child('researchWriters').child(newData.val()).child('uid').val() == auth.uid)",
+            ".validate": "newData.val().matches(/^[a-f0-9]{32}$/) && (newData.parent().parent().child('byId').child(newData.val()).val() + '') == $seq"
+          }
+        },
+        "byId": {
+          "$id": {
+            ".write": "auth != null && !data.exists() && newData.isNumber() && root.child('publicReplays').child($id).exists() && (root.child('archiveWriters').child($id).child('uid').val() == auth.uid || root.child('researchWriters').child($id).child('uid').val() == auth.uid)",
+            ".validate": "$id.matches(/^[a-f0-9]{32}$/) && newData.val() > 0 && newData.val() % 1 == 0 && newData.parent().parent().child('slots').child(newData.val() + '').val() == $id"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

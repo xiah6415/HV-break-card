@@ -105,8 +105,9 @@ export class FirebaseRooms{
     await this.D.set(this.ref('archiveWriters/'+id),{uid:this.user.uid,room:this.room,matchId:this.core.config.id});
     if(!this._current(gen))return;await this.D.set(this.ref('publicReplays/'+id),JSON.stringify(record));
    }
+   if(globalThis.BreakReplayNumbers)await BreakReplayNumbers.reserve(this,record);
    const index=await this.D.get(this.ref('publicReplayIndex/'+id));if(!index.exists()&&this._current(gen))await this.D.set(this.ref('publicReplayIndex/'+id),{...BreakMatchPilot.Replay.summary(record),createdAt:this.D.serverTimestamp()});
-   this.archiveError=null;this.publishedReplay=id;this.cb.archive?.({id,ok:true});
+   if(!this._current(gen))return;this.archiveError=null;this.publishedReplay=id;this.cb.archive?.({id,ok:true});
   }catch(e){this.archiveError=e.message;this.cb.archive?.({id,ok:false,message:'匿名回放尚未上傳：'+e.message});}
  }
  async _rematch(gen){

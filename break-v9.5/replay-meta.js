@@ -12,6 +12,6 @@ function deckName(cards,catalog,library){
 function dateTime(value){const d=new Date(value);if(!Number.isFinite(d.getTime()))return '時間不明';const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;}
 function labels(record,catalog,library){return record.options.decks.map(d=>deckName(d,catalog,library));}
 function number(id){if(!/^[a-f0-9]{32}$/.test(id))throw Error('無效對局編號');return 'BK-'+id.toUpperCase();}
-function parseNumber(value){const id=String(value).trim().replace(/^BK-/i,'').toLowerCase();if(!/^[a-f0-9]{32}$/.test(id))throw Error('請輸入完整對局編號（BK- 加上 32 碼）');return id;}
+function parseNumber(value){const id=String(value).trim().replace(/^BK-/i,'').toLowerCase();if(!/^\d{8,}$/.test(id)&&!/^[a-f0-9]{32}$/.test(id))throw Error('請輸入完整對局編號，例如26110801');return id;}
 const api={dateTime,labels,deckName,number,parseNumber};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.BreakReplayMeta=api;
 })(globalThis);

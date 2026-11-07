@@ -36,7 +36,8 @@ export class ResearchMatches{
    const writer=await this.putOnce('researchWriters/'+row.id,{uid,slot:key,recordId:record.id},uid);
    if(writer.uid!==uid||writer.slot!==key||writer.recordId!==record.id)throw Error('研究資料擁有者不一致');
    const payload=await this.putOnce('publicReplays/'+row.id,JSON.stringify(replay),uid);replay=BreakMatchPilot.Replay.parse(payload);if(replay.id!==row.id)throw Error('研究回放編號不一致');
-   const ai=record.replay.checkpoint.options?.aiLevel||'normal';
+   if(globalThis.BreakReplayNumbers)await BreakReplayNumbers.reserve(this,replay);
+   this.check(uid);const ai=record.replay.checkpoint.options?.aiLevel||'normal';
    await this.putOnce('publicReplayIndex/'+row.id,{...BreakMatchPilot.Replay.summary(replay),origin:'solo-ai-research',aiLevel:['easy','normal','hard'].includes(ai)?ai:'normal',aiVersion:record.replay.checkpoint.options?.aiVersion||'unknown'},uid);
    this.check(uid);this.done.add(token);if(this.done.size>100)this.done.delete(this.done.values().next().value);
   })();this.pending.set(token,work);return work.finally(()=>{if(this.pending.get(token)===work)this.pending.delete(token);});
