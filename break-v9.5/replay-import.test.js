@@ -1,0 +1,10 @@
+'use strict';
+const A=require('node:assert/strict'),Importer=require('./replay-import'),{TableSession}=require('./rules/table-session'),Replay=require('./rules/replay'),Records=require('./match-records');
+const api={TableSession,Replay};
+(async()=>{const session=new TableSession({id:'import-unit',seed:7,decks:[Array(40).fill('D01-009'),Array(40).fill('D01-009')]});session.saveBase=session.match.snapshot();session.local.command({kind:'surrender',actor:0,matchId:session.match._m.id,epoch:session.match.epoch});const store={getItem:()=>null,setItem(){}},records=new Records(store),record=records.save({id:'solo:import-unit',kind:'solo',view:session.match.view(0),checkpoint:session.checkpoint(),deckNames:['我的牌組 <原名>','對手牌組'],logs:[]}),data={format:'break.match-record',version:1,record};
+ const rows=await Importer.parse(JSON.stringify(data),api);A.equal(rows.length,1);A.equal(rows[0].record.createdAt,record.startedAt);A.deepEqual(rows[0].deckNames,record.deckNames);A.deepEqual(rows[0].record.result,{winner:1,rallies:session.match._m.rally,reason:'surrender'});A.equal((await Importer.parse(JSON.stringify(data),api))[0].record.id,rows[0].record.id);
+ A.equal((await Importer.parse(JSON.stringify(rows[0].record),api))[0].record.id,rows[0].record.id);A.equal((await Importer.parse(JSON.stringify({format:'break.replay-dataset',version:1,records:[rows[0].record]}),api)).length,1);
+ for(const bad of [{...data,version:2},{...data,record:{...record,kind:'online'}},{...data,record:{...record,status:'in_progress'}},{format:'break.replay-dataset',version:1,records:[]},{format:'unknown'}])await A.rejects(Importer.parse(JSON.stringify(bad),api));
+ const corrupt=structuredClone(data);corrupt.record.replay.checkpoint.stamp='broken';await A.rejects(Importer.parse(JSON.stringify(corrupt),api),/無法.*重建/);await A.rejects(Importer.parse('not-json',api),/有效的JSON/);
+ console.log('Replay import: private finished checkpoint, stable ID/original time/names, public replay/dataset, invalid/unfinished/online/stamp rejection passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
