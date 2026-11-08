@@ -1909,11 +1909,11 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
     session?.stop();soloSaveToken='';soloSelection=null;privateRecordMessage='';
     const expand=key=>Object.entries(DECKS[key].cards).flatMap(([card,count])=>Array(count).fill(card));
 session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableSequence),seed:Date.now()>>>0,decks:[expand(my),expand(ai)],deckKeys:[my,ai],mode:modeOptions().mode,aiLevel:$('aiLevel').value,delay:speed,interactiveDraws:true,openingCoin:true,wantsAck:[true,false]}, tableCallbacks());
-    session.privateBackupUid=OL.records?.uid||null;session.researchEligible=!!OL.agreement?.enabled;session.options.aiVersion='retention-v1';oppName='AI';setLogoSub('你 vs AI');enterTable();
+    session.privateBackupUid=OL.records?.uid||null;session.researchEligible=!!OL.agreement?.enabled;session.options.aiVersion=BreakMatchPilot.AI_VERSION;oppName='AI';setLogoSub('你 vs AI');enterTable();
   }
   function restartSolo(){
     if(!session?.options)return start();const options={...session.options,id:'table-'+Date.now()+'-'+(++tableSequence),seed:Date.now()>>>0,deckKeys:session.deckKeys};
-    session.stop();soloSaveToken='';soloSelection=null;privateRecordMessage='';session=new BreakMatchPilot.TableSession(options,tableCallbacks());session.privateBackupUid=OL.records?.uid||null;session.researchEligible=!!OL.agreement?.enabled;session.options.aiVersion='retention-v1';oppName='AI';setLogoSub('你 vs AI');enterTable();
+    session.stop();soloSaveToken='';soloSelection=null;privateRecordMessage='';session=new BreakMatchPilot.TableSession(options,tableCallbacks());session.privateBackupUid=OL.records?.uid||null;session.researchEligible=!!OL.agreement?.enabled;session.options.aiVersion=BreakMatchPilot.AI_VERSION;oppName='AI';setLogoSub('你 vs AI');enterTable();
   }
   function soloPanel(){
     $('soloResume').hidden=!soloRecord&&!soloReadError;$('resumeSolo').disabled=soloReadError||!soloRecord;
@@ -1933,6 +1933,7 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
     try{
       if(!soloRecord||soloRecord.version!==1)throw Error('INVALID_SOLO_SAVE');
       const restored=BreakMatchPilot.TableSession.fromCheckpoint(soloRecord.game,tableCallbacks());
+      if(![BreakMatchPilot.AI_VERSION,'mixed-to-'+BreakMatchPilot.AI_VERSION].includes(restored.options.aiVersion))restored.options.aiVersion='mixed-to-'+BreakMatchPilot.AI_VERSION;
       session?.stop();session=restored;soloSaveToken='';soloSelection=soloRecord.selection;
       const keys=['__saved_me','__saved_ai'];keys.forEach((key,p)=>{const cards={};for(const c of restored.options.decks[p])cards[c]=(cards[c]||0)+1;DECKS[key]={name:soloRecord.deckNames?.[p]||'保存的牌組',cards};});session.deckKeys=keys;
       $('gameMode').value=restored.options.mode||'strict';$('aiLevel').value=restored.aiLevel;$('speed').value=String(restored.delay);setMode('solo');

@@ -1989,7 +1989,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
    作法：
    - 結構選擇（發球／接球／舉球／攻擊角色、重抽、付 Guts、棄牌）用規則：看自己的卡片數值與目前來球。
    - 會改變數值的選擇（Event、是否付費發動、效果對象、參數、模式、名稱、數量、接球或攔網）做短距模擬：
-     複製對局 → 套用選項 → 由自己的規則策略接手到下一個結構決策或換對手行動 → 靜態評分，取最高分。
+     複製對局 → 套用選項 → 由規則策略接手到下一個結構決策或真正交棒 → 靜態評分，取最高分。
+     效果中暫由對手棄牌／選擇時，在資訊遮蔽的抽樣局面接續模擬，不提早當成換回合。
    - 公平性：以未知區剩餘牌池抽樣，不使用實際手牌位置、牌庫順序或未來亂數；目前請求已知的卡保留。
    純函式：不修改傳入的 match。 */
 (function (root) {
@@ -1998,7 +1999,8 @@ const H = typeof module !== 'undefined' && module.exports ? require('./host-choi
 const PARAMS = ['serve', 'block', 'receive', 'toss', 'attack'];
 const STRUCTURAL = new Set(['event', 'receiver', 'setter', 'attacker', 'serve', 'turnEnd', 'defend', 'block', 'lossConfirm', 'mulligan', 'firstService', 'roll']);
 const SIMULATE = new Set(['event', 'activate_payment', 'optional', 'skill', 'target', 'parameter', 'mode', 'name', 'move_count', 'draw_count', 'mill_count', 'payment_count', 'target_count', 'entry_count', 'trigger_order', 'defend']);
-const W = { hand: 3.5, handExtra: 1, handCap: 5, offense: 4, offenseCap: 9, offenseExtra: 1, guts: 0.3, failReceive: 300, rally: 1000 };
+const VERSION='evidence-v1-20261108';
+const W = { hand: 3.5, handExtra: 1, handCap: 5, opponentHand: 0.85, offense: 4, offenseCap: 9, offenseExtra: 1, guts: 0.3, failReceive: 300, rally: 1000 };
 
 const int = v => Number.isInteger(v) ? v : 0;
 const K = m => m._kernel;
@@ -2041,12 +2043,14 @@ function simulation(m,me,seed){const c=clone(m);hideUnknown(c,me,seed);return c;
 
 // ---------- 靜態評分（自己視角）
 const handValue = n => W.hand * Math.min(n, W.handCap) + W.handExtra * Math.max(0, n - W.handCap);
+// Hand counts are public. No opponent card identities are inspected here.
+const resourceValue=(m,me)=>handValue(zone(m,me,'hand').length)-W.opponentHand*handValue(zone(m,1-me,'hand').length);
 const offenseValue = o => W.offense * Math.min(o, W.offenseCap) + W.offenseExtra * Math.max(0, o - W.offenseCap);
 function rallyOver(m, base) { return m._m.phase === 'finished' || m._m.rally !== base.rally || m._m.phase === 'loss' || m._m.pc === 'lossResolve' || m._m.pc === 'lossConfirm'; }
 function evaluate(m, me, base) {
   if (rallyOver(m, base)) { const l = m._m.loser; if (l === me) return -W.rally; if (l === 1 - me) return W.rally; }
   const k = K(m), b = ball(m);
-  let v = handValue(zone(m, me, 'hand').length);
+  let v = resourceValue(m,me);
   for (const a of PARAMS) v += W.guts * Math.max(0, zone(m, me, a).length - 1);
   if (b && b.owner === me) v += offenseValue(b.offense);
   else {
@@ -2095,12 +2099,22 @@ function rulesValue(m, r) {
       return ids.slice().sort((a, b) => toHand ? worth(m, b) - worth(m, a) : worth(m, a) - worth(m, b)).slice(0, r.input.min);
     }
     case 'defend': return 'receive';
+    case 'parameter': return preferredParameter(m,r)||H.aiValue(r);
     case 'event': return null;
     default: return H.aiValue(r);
   }
 }
 function legal(r, value) { return H.validate(r, H.makeAnswer(r, value)).ok; }
 function safeRules(m, r) { const v = rulesValue(m, r); return v !== undefined && legal(r, v) ? v : H.aiValue(r); }
+function preferredParameter(m,r){
+ if(r.kind!=='parameter')return null;const id=r.context?.target?.id,role=id&&K(m).state.cards[id]?K(m).role(id):K(m).state.turn.phase;
+ const value=['center_blocker','side_blocker'].includes(role)?'block':role;
+ return r.options.some(o=>o.value===value)?value:null;
+}
+function parameterFirst(m,r,list){const value=preferredParameter(m,r),at=list.indexOf(value);if(value&&at>0)list.unshift(...list.splice(at,1));return list;}
+// A skill may ask the opponent to discard/choose during our own turn. Resolve
+// that response on the information-masked sample, then continue our turn.
+function sameTurnResponse(m,r,me){return r.actor!==me&&r.origin==='kernel'&&K(m).state.stage==='rally'&&K(m).state.turn.player===me;}
 
 // ---------- 候選與模擬
 function candidates(r) {
@@ -2117,8 +2131,8 @@ function rollout(m0, me, value, seed, longHorizon) {
     for (let i = 0; i < (longHorizon ? 40 : 12); i++) {
       if (rallyOver(m, base)) break;
       r = m.request(0) || m.request(1); if (!r) break;
-      if (r.actor !== me) break;
-      if (!longHorizon && STRUCTURAL.has(r.kind) && r.kind !== 'lossConfirm') break;
+      if (r.actor !== me&&!sameTurnResponse(m,r,me)) break;
+      if (!longHorizon && r.actor===me&&STRUCTURAL.has(r.kind) && r.kind !== 'lossConfirm') break;
       m.command({ kind: 'answer', answer: H.makeAnswer(r, safeRules(m, r)) });
     }
   } catch (e) { return -Infinity; }
@@ -2156,7 +2170,7 @@ function reserve(m,me){
 }
 function planningValue(m,me,base){
  if(rallyOver(m,base)){if(m._m.loser===me)return -W.rally;if(m._m.loser===1-me)return W.rally;}
- const k=K(m),hand=zone(m,me,'hand');let v=handValue(hand.length)+reserve(m,me);
+ const k=K(m),hand=zone(m,me,'hand');let v=resourceValue(m,me)+reserve(m,me);
  // Preserve future role coverage and enough Guts for the exposed character's skill.
  for(const role of ['receive','toss','attack']){const nums=hand.filter(id=>k.card(id).printed.type==='character').map(id=>printed(m,id,role)).filter(n=>Number.isInteger(n)&&n>0);if(nums.length)v+=3+Math.min(6,Math.max(...nums))*.6;}
  for(const role of [...PARAMS,'side:0','side:1']){const n=Math.max(0,zone(m,me,role).length-1),id=top(m,me,role);v+=n*.8;if(id){const costs=purpose(k.profile(id)).guts.filter(c=>c>0);if(costs.length&&n>=Math.min(...costs))v+=3;}}
@@ -2179,22 +2193,22 @@ function planRules(m,r){
   function reserveFor(id){const p=purpose(K(m).profile(id));return 3+(p.receive?5:0)+(p.resource?2:0);}
   return ids.slice().sort((a,b)=>score(a)-score(b)).slice(0,r.input.min);
  }
- if(r.kind==='parameter'){const role=K(m).state.turn.phase;const v=r.options.find(o=>o.value===role);if(v&&legal(r,v.value))return v.value;}
+ if(r.kind==='parameter'){const value=preferredParameter(m,r);if(value&&legal(r,value))return value;}
  return safeRules(m,r);
 }
 const PLAN_COMMAND_LIMIT=96;
 function planCommand(m,r,value,budget){if(--budget.left<0)throw Error('AI_PLAN_BUDGET');m.command({kind:'answer',answer:H.makeAnswer(r,value)});}
 function finishPlan(m,me,base,windows=0,budget={left:PLAN_COMMAND_LIMIT}){
  for(let steps=0;steps<64;steps++){
-  if(rallyOver(m,base))break;const r=m.request(0)||m.request(1);if(!r||r.actor!==me)break;
+  if(rallyOver(m,base))break;const r=m.request(0)||m.request(1);if(!r||r.actor!==me&&!sameTurnResponse(m,r,me))break;
   let value=planRules(m,r);
-  if(windows>0&&['event','activate_payment','optional'].includes(r.kind)){
+  if(r.actor===me&&windows>0&&['event','activate_payment','optional'].includes(r.kind)){
    const list=planningCandidates(r,2);let score=-Infinity;windows--;
    for(const next of list){const trial=clone(m);let n=-Infinity;try{planCommand(trial,trial.request(me),next,budget);finishPlan(trial,me,base,0,budget);n=planningValue(trial,me,base);}catch(e){if(budget.left<0)throw e;}if(n>score+1e-6){score=n;value=next;}}
   }
   planCommand(m,r,value,budget);
  }
- if(!rallyOver(m,base)&&(m.request(0)||m.request(1))?.actor===me)throw Error('AI_PLAN_BUDGET');
+ const pending=m.request(0)||m.request(1);if(!rallyOver(m,base)&&pending&&(pending.actor===me||sameTurnResponse(m,pending,me)))throw Error('AI_PLAN_BUDGET');
  return m;
 }
 function planningRollout(m,me,value,seed,budget={left:PLAN_COMMAND_LIMIT}){
@@ -2205,12 +2219,22 @@ function planningChoose(m,r,L,seed){
  let list=planningCandidates(r);
  if(ROLE_KINDS.has(r.kind)){const first=roleCandidates(m,r)||[safeRules(m,r)];list=[...new Set([...first,...cardIds(r)])].slice(0,4);}
  if(!list.length)return planRules(m,r);
- let value=list[0],score=-Infinity;const budget={left:PLAN_COMMAND_LIMIT};
- for(const candidate of list){
-  if(budget.left<=0)break;let sum=0,count=0;
-  for(let i=0;i<L.samples&&budget.left>0;i++){const n=planningRollout(m,r.actor,candidate,(seed+Math.imul(i,0x632BE5AB))>>>0,budget);if(Number.isFinite(n)){sum+=n;count++;}else if(budget.left>0){sum=-Infinity;count=1;break;}}
-  if(count&&sum/count>score+.25){score=sum/count;value=candidate;}
+ if(list.length===1)return list[0];
+ parameterFirst(m,r,list);
+ let value=list[0],score=-Infinity;const budget={left:PLAN_COMMAND_LIMIT},stats=list.map(value=>({value,sum:0,count:0,cost:0}));let comparable=[];
+ // Compare candidates on one common sample before spending the second sample
+ // on leading choices. A long first branch must not consume both samples and
+ // leave every other choice unexamined; partial budget failures keep no score.
+ for(let sample=0;sample<L.samples&&budget.left>0;sample++){
+  const round=sample===0?stats:stats.filter(s=>s.count).slice().sort((a,b)=>b.sum/b.count-a.sum/a.count).slice(0,2);
+  if(sample>0&&budget.left<round.reduce((n,s)=>n+s.cost,0))break;
+  for(const s of round){if(budget.left<=0)break;const before=budget.left,n=planningRollout(m,r.actor,s.value,(seed+Math.imul(sample,0x632BE5AB))>>>0,budget);if(sample===0)s.cost=before-budget.left;if(Number.isFinite(n)){s.sum+=n;s.count++;}}
+  // Only compare scores evaluated on the same sample set. Unsampled runners-up
+  // must not beat two-sample leaders merely because their one sample was lucky.
+  if(sample===0)comparable=stats.filter(s=>s.count).map(s=>({value:s.value,score:s.sum/s.count}));
+  else if(round.length&&round.every(s=>s.count===sample+1))comparable=round.map(s=>({value:s.value,score:s.sum/s.count}));
  }
+ for(const s of comparable)if(s.score>score+.25){score=s.score;value=s.value;}
  // Failed previews must not turn into automatic payment or throwing away a card.
  return Number.isFinite(score)?value:(list.includes(null)?null:list.includes(false)?false:planRules(m,r));
 }
@@ -2224,7 +2248,7 @@ function choose(m, r, level = 'normal') {
   let list = SIMULATE.has(r.kind) ? candidates(r) : null, long = r.kind === 'defend';
   if (!list && L.roles && ROLE_KINDS.has(r.kind)) { list = roleCandidates(m, r); long = true; }
   if (!list || list.length < 2) return safeRules(m, r);
-  list = list.filter(v => legal(r, v));const pass=list.find(v=>v===null||v===false);if(list.length>10){list=list.slice(0,10);if(pass!==undefined&&!list.includes(pass))list[9]=pass;} if (!list.length) return safeRules(m, r);
+  list = parameterFirst(m,r,list.filter(v => legal(r, v)));const pass=list.find(v=>v===null||v===false);if(list.length>10){list=list.slice(0,10);if(pass!==undefined&&!list.includes(pass))list[9]=pass;} if (!list.length) return safeRules(m, r);
   if (L.slip && rng(seed ^ 0x9E3779B9)() < L.slip) return list[Math.floor(rng(seed)() * list.length)];
   let bestValue = list[0], bestScore = -Infinity;
   for (const value of list) {
@@ -2244,7 +2268,7 @@ function answer(m, r, options = {}) {
 }
 // 以暫時權重回答（調參／難度用）：同步執行，結束後還原
 function answerWith(weights, m, r, options) { const saved = { ...W }; Object.assign(W, weights || {}); try { return answer(m, r, options); } finally { Object.assign(W, saved); } }
-const api = { LEVELS, answer, answerWith, rollout, choose, evaluate, rulesValue, clone, simulation, planningValue, planningCandidates, planningRollout, finishPlan, reserve, PLAN_COMMAND_LIMIT, W };
+const api = { VERSION, LEVELS, answer, answerWith, rollout, choose, evaluate, rulesValue, clone, simulation, planningValue, planningCandidates, planningRollout, finishPlan, reserve, PLAN_COMMAND_LIMIT, W };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BreakMatchAI = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -2312,4 +2336,4 @@ module.exports={"schemaVersion":2,"authority":{"version":2,"cards":{"P01-001":{"
 ;
 }},cache={};
 function load(id){if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Unknown pilot module '+id);const m=cache[id]={exports:{}};modules[id](name=>{const a=id.split('/');a.pop();for(const x of name.split('/')){if(x==='.')continue;if(x==='..')a.pop();else a.push(x);}let key=a.join('/');if(!/\.(js|json)$/.test(key))key+='.js';return load(key);},m,m.exports);return m.exports;}
-root.BreakCardLibrary=load('card-library.js');root.BREAK_LIBRARY=root.BreakCardLibrary.data;root.BreakMatchPilot={...load('rules/match.js'),...load('rules/local-session.js'),...load('rules/table-session.js'),...load('rules/room-authority.js'),...load('rules/online-session.js'),Replay:load('rules/replay.js')};})(globalThis);
+root.BreakCardLibrary=load('card-library.js');root.BREAK_LIBRARY=root.BreakCardLibrary.data;root.BreakMatchPilot={...load('rules/match.js'),...load('rules/local-session.js'),...load('rules/table-session.js'),...load('rules/room-authority.js'),...load('rules/online-session.js'),Replay:load('rules/replay.js'),AI_VERSION:load('match-ai.js').VERSION};})(globalThis);
