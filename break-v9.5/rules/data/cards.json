@@ -25,7 +25,7 @@
     "proposed_shared_extensions": 1,
     "unresolved_target_membership_profiles": 0,
     "program_node_counts": {
-      "sequence": 1054,
+      "sequence": 1059,
       "payment_branch": 192,
       "pay_guts": 127,
       "numeric": 319,
@@ -33,7 +33,7 @@
       "conditional": 237,
       "all": 36,
       "compare": 169,
-      "optional": 7,
+      "optional": 12,
       "deck_selection": 16,
       "watch": 44,
       "count_compare": 52,
@@ -9314,19 +9314,36 @@
                   "kind": "sequence",
                   "steps": [
                     {
-                      "kind": "keyword",
-                      "keyword": "one_touch",
-                      "N": 2,
-                      "parameters": {},
+                      "kind": "optional",
+                      "then": {
+                        "kind": "sequence",
+                        "steps": [
+                          {
+                            "kind": "keyword",
+                            "keyword": "one_touch",
+                            "N": 2,
+                            "parameters": {},
+                            "node_id": "program.steps[0].then.steps[0].then.steps[0]",
+                            "shared_rule_ids": [
+                              "keyword.one_touch"
+                            ],
+                            "category_tags": [
+                              "流程與觸發"
+                            ],
+                            "classification_role": "effect",
+                            "polarity": "contextual"
+                          }
+                        ],
+                        "node_id": "program.steps[0].then.steps[0].then",
+                        "shared_rule_ids": [
+                          "effect.order"
+                        ]
+                      },
+                      "bind": "optional",
                       "node_id": "program.steps[0].then.steps[0]",
                       "shared_rule_ids": [
-                        "keyword.one_touch"
-                      ],
-                      "category_tags": [
-                        "流程與觸發"
-                      ],
-                      "classification_role": "effect",
-                      "polarity": "contextual"
+                        "effect.independent"
+                      ]
                     }
                   ],
                   "node_id": "program.steps[0].then",
@@ -9350,6 +9367,7 @@
           "shared_rule_ids": [
             "condition.checkpoint",
             "condition.snapshot",
+            "effect.independent",
             "effect.order",
             "entry.name_roles",
             "entry.parameter",
@@ -24169,19 +24187,36 @@
                   "kind": "sequence",
                   "steps": [
                     {
-                      "kind": "keyword",
-                      "keyword": "one_touch",
-                      "N": 2,
-                      "parameters": {},
+                      "kind": "optional",
+                      "then": {
+                        "kind": "sequence",
+                        "steps": [
+                          {
+                            "kind": "keyword",
+                            "keyword": "one_touch",
+                            "N": 2,
+                            "parameters": {},
+                            "node_id": "program.steps[0].then.steps[0].then.steps[0]",
+                            "shared_rule_ids": [
+                              "keyword.one_touch"
+                            ],
+                            "category_tags": [
+                              "流程與觸發"
+                            ],
+                            "classification_role": "effect",
+                            "polarity": "contextual"
+                          }
+                        ],
+                        "node_id": "program.steps[0].then.steps[0].then",
+                        "shared_rule_ids": [
+                          "effect.order"
+                        ]
+                      },
+                      "bind": "optional",
                       "node_id": "program.steps[0].then.steps[0]",
                       "shared_rule_ids": [
-                        "keyword.one_touch"
-                      ],
-                      "category_tags": [
-                        "流程與觸發"
-                      ],
-                      "classification_role": "effect",
-                      "polarity": "contextual"
+                        "effect.independent"
+                      ]
                     }
                   ],
                   "node_id": "program.steps[0].then",
@@ -24205,6 +24240,7 @@
           "shared_rule_ids": [
             "condition.checkpoint",
             "condition.snapshot",
+            "effect.independent",
             "effect.order",
             "entry.name_roles",
             "entry.parameter",
@@ -36102,19 +36138,36 @@
                   "kind": "sequence",
                   "steps": [
                     {
-                      "kind": "keyword",
-                      "keyword": "one_touch",
-                      "N": 2,
-                      "parameters": {},
+                      "kind": "optional",
+                      "then": {
+                        "kind": "sequence",
+                        "steps": [
+                          {
+                            "kind": "keyword",
+                            "keyword": "one_touch",
+                            "N": 2,
+                            "parameters": {},
+                            "node_id": "program.steps[0].then.steps[0].then.steps[0]",
+                            "shared_rule_ids": [
+                              "keyword.one_touch"
+                            ],
+                            "category_tags": [
+                              "流程與觸發"
+                            ],
+                            "classification_role": "effect",
+                            "polarity": "contextual"
+                          }
+                        ],
+                        "node_id": "program.steps[0].then.steps[0].then",
+                        "shared_rule_ids": [
+                          "effect.order"
+                        ]
+                      },
+                      "bind": "optional",
                       "node_id": "program.steps[0].then.steps[0]",
                       "shared_rule_ids": [
-                        "keyword.one_touch"
-                      ],
-                      "category_tags": [
-                        "流程與觸發"
-                      ],
-                      "classification_role": "effect",
-                      "polarity": "contextual"
+                        "effect.independent"
+                      ]
                     }
                   ],
                   "node_id": "program.steps[0].then",
@@ -36138,6 +36191,7 @@
           "shared_rule_ids": [
             "condition.checkpoint",
             "condition.snapshot",
+            "effect.independent",
             "effect.order",
             "entry.name_roles",
             "entry.parameter",
@@ -41151,19 +41205,36 @@
                   "kind": "sequence",
                   "steps": [
                     {
-                      "kind": "keyword",
-                      "keyword": "one_touch",
-                      "N": 2,
-                      "parameters": {},
+                      "kind": "optional",
+                      "then": {
+                        "kind": "sequence",
+                        "steps": [
+                          {
+                            "kind": "keyword",
+                            "keyword": "one_touch",
+                            "N": 2,
+                            "parameters": {},
+                            "node_id": "program.steps[0].then.steps[0].then.steps[0]",
+                            "shared_rule_ids": [
+                              "keyword.one_touch"
+                            ],
+                            "category_tags": [
+                              "流程與觸發"
+                            ],
+                            "classification_role": "effect",
+                            "polarity": "contextual"
+                          }
+                        ],
+                        "node_id": "program.steps[0].then.steps[0].then",
+                        "shared_rule_ids": [
+                          "effect.order"
+                        ]
+                      },
+                      "bind": "optional",
                       "node_id": "program.steps[0].then.steps[0]",
                       "shared_rule_ids": [
-                        "keyword.one_touch"
-                      ],
-                      "category_tags": [
-                        "流程與觸發"
-                      ],
-                      "classification_role": "effect",
-                      "polarity": "contextual"
+                        "effect.independent"
+                      ]
                     }
                   ],
                   "node_id": "program.steps[0].then",
@@ -41187,6 +41258,7 @@
           "shared_rule_ids": [
             "condition.checkpoint",
             "condition.snapshot",
+            "effect.independent",
             "effect.order",
             "entry.name_roles",
             "entry.parameter",
@@ -61085,19 +61157,36 @@
                   "kind": "sequence",
                   "steps": [
                     {
-                      "kind": "keyword",
-                      "keyword": "one_touch",
-                      "N": 2,
-                      "parameters": {},
+                      "kind": "optional",
+                      "then": {
+                        "kind": "sequence",
+                        "steps": [
+                          {
+                            "kind": "keyword",
+                            "keyword": "one_touch",
+                            "N": 2,
+                            "parameters": {},
+                            "node_id": "program.steps[0].then.steps[0].then.steps[0]",
+                            "shared_rule_ids": [
+                              "keyword.one_touch"
+                            ],
+                            "category_tags": [
+                              "流程與觸發"
+                            ],
+                            "classification_role": "effect",
+                            "polarity": "contextual"
+                          }
+                        ],
+                        "node_id": "program.steps[0].then.steps[0].then",
+                        "shared_rule_ids": [
+                          "effect.order"
+                        ]
+                      },
+                      "bind": "optional",
                       "node_id": "program.steps[0].then.steps[0]",
                       "shared_rule_ids": [
-                        "keyword.one_touch"
-                      ],
-                      "category_tags": [
-                        "流程與觸發"
-                      ],
-                      "classification_role": "effect",
-                      "polarity": "contextual"
+                        "effect.independent"
+                      ]
                     }
                   ],
                   "node_id": "program.steps[0].then",
@@ -61121,6 +61210,7 @@
           "shared_rule_ids": [
             "condition.checkpoint",
             "condition.snapshot",
+            "effect.independent",
             "effect.order",
             "entry.name_roles",
             "entry.parameter",
@@ -95395,7 +95485,7 @@
     "status": "STRICT_PROGRAM_CONTRACT_PASSED_NOT_GAME_VALIDATED",
     "schema_artifact": "BREAK-card-program-schema.json",
     "profiles": 545,
-    "nodes": 3138,
+    "nodes": 3148,
     "known_node_kinds": 48
   },
   "validation": {

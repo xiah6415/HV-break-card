@@ -1,10 +1,10 @@
 {
   "status": "CONTRACT_AND_SCOPED_REFERENCE_CHECKS_NOT_GAME_SIMULATION",
-  "passed": 67,
+  "passed": 72,
   "failed": 0,
   "structure_counts": {
     "profiles": 545,
-    "nodes": 3138,
+    "nodes": 3148,
     "known_node_kinds": 48
   },
   "checks": [
@@ -138,6 +138,26 @@
     },
     {
       "title": "除已審查資料補正外，其餘卡片效果內容保持一致",
+      "passed": true
+    },
+    {
+      "title": "P01-060僅補上無費用One Touch任意選擇，原條件／數值不變",
+      "passed": true
+    },
+    {
+      "title": "P02-049僅補上無費用One Touch任意選擇，原條件／數值不變",
+      "passed": true
+    },
+    {
+      "title": "P03-006僅補上無費用One Touch任意選擇，原條件／數值不變",
+      "passed": true
+    },
+    {
+      "title": "P03-036僅補上無費用One Touch任意選擇，原條件／數值不變",
+      "passed": true
+    },
+    {
+      "title": "P04-041僅補上無費用One Touch任意選擇，原條件／數值不變",
       "passed": true
     },
     {
@@ -277,7 +297,7 @@
       "passed": true
     }
   ],
-  "mapping_sha256": "7413e1e0053316f454604961cb53d4dd3ac39ba74bb4006e090afc6f3585b5e4",
+  "mapping_sha256": "6ddd42a60e8ab707caa3f7f74f7c6f18b14ee5d53c6cd36694de7b3aa679ba6b",
   "limitations": [
     "Candidate ID pools are prefiltered; this suite does not implement every card filter",
     "No state movement, trigger queue, expiry, undo or multiplayer integration",

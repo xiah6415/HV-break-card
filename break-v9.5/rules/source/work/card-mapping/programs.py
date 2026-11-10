@@ -30,7 +30,7 @@ P('P01-051',IF(C('opponent_ball.offense','gte',4),PAY(MILL(1),IF(RESULTS(tags=['
 P('P01-054',PAY(G(3),NUM('block',5)))
 P('P01-056',PAY(PLACE(type='event'),DRAW(),NUM('chosen',2)))
 P('P01-057',ON('hand_added','next_opponent_turn',DRAW(),actor='opponent',filters=dict(exclude_operations=['draw'])))
-P('P01-060',IF(C('opponent_ball.offense','gte',4),KW('one_touch',2)))
+P('P01-060',IF(C('opponent_ball.offense','gte',4),OPT(KW('one_touch',2))))
 P('P01-065',IF(EV(5,'opponent',play_icons_any=['toss','attack']),NUM('receive',6)))
 P('P01-066',IF(ANY(UNIFORM('鴎台'),C('self.court.distinct_affiliation_assignment_count','gte',4)),PAY(G(3),NUM('attack',3),DISC(2,'event','opponent','upto'),IF(COUNT(SEL('event','opponent'),2,'lte'),NUM('attack',1)))))
 P('P01-068',IF(ALL(HAND(3),C('self.court.distinct_affiliation_assignment_count','gte',4)),NUM('attack',2),KW('blockout',2)))

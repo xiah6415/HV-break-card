@@ -28,6 +28,7 @@ function modeLabel(n) {
   const who=s=>s==='opponent'?'對方':'我方';
   const filter=f=>[...(f.names||f.tags||[]),f.type==='character'?'角色卡':'',f.current_receive_gte!=null?'接球≥'+f.current_receive_gte:'',f.current_block_eq!=null?'攔網='+f.current_block_eq:''].filter(Boolean).join('・');
   if(n.kind==='sequence')return n.steps.map(modeLabel).join('；');
+  if(n.kind==='keyword'&&n.keyword==='one_touch')return 'One Touch（'+n.N+'）：來球減'+n.N+'，跳過攔網並進入抽牌階段';
   if(n.kind==='conditional')return (n.condition.field==='phase'?(zh[n.condition.value]||n.condition.value)+'階段':n.condition.kind==='count_compare'?(zh[n.condition.pool.zone]||n.condition.pool.zone)+'至少'+n.condition.value+'張':'條件成立')+'：'+modeLabel(n.then);
   if(n.kind==='external_action')return EXTERNAL_ACTIONS[n.action];
   if(n.kind==='move_self')return '將此卡放到'+(zh[n.destination.split('.')[1]]||n.destination);

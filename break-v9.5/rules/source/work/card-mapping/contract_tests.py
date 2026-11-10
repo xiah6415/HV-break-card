@@ -89,7 +89,14 @@ def semantic_body(value):
     return value
 check('除已審查資料補正外，其餘卡片效果內容保持一致',all(
     semantic_body(p['program'])==semantic_body(old_profiles[p['profile_id']]['program'])
-    for c in data['cards'] if c['card_no'] not in ['HV-P02-027','HV-P02-004','HV-PR-081','HV-P04-070','HV-P01-003','HV-P02-077','HV-P02-078','HV-P03-077','HV-P02-064','HV-P04-072'] for p in c['profiles']))
+    for c in data['cards'] if c['card_no'] not in ['HV-P02-027','HV-P02-004','HV-PR-081','HV-P04-070','HV-P01-003','HV-P02-077','HV-P02-078','HV-P03-077','HV-P02-064','HV-P04-072','HV-P01-060','HV-P02-049','HV-P03-006','HV-P03-036','HV-P04-041'] for p in c['profiles']))
+# Official v1.06 7-7-3: "場合、使える" makes the no-cost branch optional.
+# Preserve the original threshold and the complete One Touch effect exactly.
+for code in ['P01-060','P02-049','P03-006','P03-036','P04-041']:
+    expected_touch=semantic_body(old_profiles[profile(code)['profile_id']]['program'])
+    original_then=copy.deepcopy(expected_touch['steps'][0]['then'])
+    expected_touch['steps'][0]['then']['steps']=[dict(kind='optional',then=original_then,bind='optional')]
+    check(code+'僅補上無費用One Touch任意選擇，原條件／數值不變',semantic_body(profile(code)['program'])==expected_touch)
 expected027=semantic_body(old_profiles[profile('P02-027')['profile_id']]['program'])
 next(n for _,n in walk(expected027) if n.get('kind')=='parameter_absent')['target']=dict(kind='selector',actor='opponent',zone='court',filters=dict(role='center_blocker'))
 check('P02-027依QA1289持續匹配中攔，不綁住上一回合實體，其餘效果不變',semantic_body(profile('P02-027')['program'])==expected027 and find('P02-027','parameter_absent')['target_scope']==dict(mode='all',binding='all_matches',membership='continuous_matching'))
