@@ -1996,10 +1996,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 (function (root) {
 'use strict';
 const H = typeof module !== 'undefined' && module.exports ? require('./host-choice') : root.BreakHostChoice;
+const Learned = typeof module !== 'undefined' && module.exports ? require('./ai-learning/network') : root.BreakLearnedValue;
+const activeModel = typeof module !== 'undefined' && module.exports ? require('./ai-learning/active-model.json') : null;
+let valueContext=null;
+if(activeModel?.enabled){try{valueContext={model:Learned.validate(activeModel),scale:25};}catch{/* A corrupt optional model must not prevent the table from loading. */}}
 const PARAMS = ['serve', 'block', 'receive', 'toss', 'attack'];
 const STRUCTURAL = new Set(['event', 'receiver', 'setter', 'attacker', 'serve', 'turnEnd', 'defend', 'block', 'lossConfirm', 'mulligan', 'firstService', 'roll']);
 const SIMULATE = new Set(['event', 'activate_payment', 'optional', 'skill', 'target', 'parameter', 'mode', 'name', 'move_count', 'draw_count', 'mill_count', 'payment_count', 'target_count', 'entry_count', 'trigger_order', 'defend']);
-const VERSION='evidence-v2-20261110';
+const VERSION=valueContext?activeModel.version:'evidence-v2-20261110';
 const W = { hand: 3.5, handExtra: 1, handCap: 5, opponentHand: 0.85, offense: 4, offenseCap: 9, offenseExtra: 1, guts: 0.3, failReceive: 300, rally: 1000 };
 
 const int = v => Number.isInteger(v) ? v : 0;
@@ -2211,7 +2215,15 @@ function planningValue(m,me,base){
   const defenses=zone(m,1-me,'hand').filter(id=>k.card(id).printed.type==='character').map(id=>printed(m,id,'receive')).filter(Number.isInteger),def=defenses.length?Math.max(...defenses):0,margin=b.offense-def;
   v+=margin>0?Math.max(0,def)*3+32+Math.min(10,margin)*.3:Math.max(0,b.offense)*3;
  }
- return v;
+ return v+learnedValue(m,me);
+}
+function learnedValue(m,me){if(!valueContext)return 0;try{const p=Learned.predict(valueContext.model,m,me);return Number.isFinite(p)?valueContext.scale*(2*p-1):0;}catch{return 0;}}
+// Synchronous scoped inference keeps offline experiments separate from the
+// promoted default; it never changes the Match or the card rules.
+function withValueModel(model,run,{scale=25}={}){
+ if(!Learned||!Number.isFinite(scale)||scale<0||scale>100||typeof run!=='function')throw Error('Invalid learned evaluator');
+ Learned.validate(model);const previous=valueContext;valueContext={model,scale};
+ try{const result=run();if(result&&typeof result.then==='function')throw Error('Learned evaluator callback must be synchronous');return result;}finally{valueContext=previous;}
 }
 function planningCandidates(r,limit=10){
  const list=(candidates(r)||[]).filter(v=>legal(r,v)),pass=list.findIndex(v=>v===null||v===false);
@@ -2295,10 +2307,51 @@ function answer(m, r, options = {}) {
 }
 // 以暫時權重回答（調參／難度用）：同步執行，結束後還原
 function answerWith(weights, m, r, options) { const saved = { ...W }; Object.assign(W, weights || {}); try { return answer(m, r, options); } finally { Object.assign(W, saved); } }
-const api = { VERSION, LEVELS, answer, answerWith, rollout, choose, evaluate, rulesValue, clone, simulation, planningValue, planningCandidates, planningRollout, finishPlan, reserve, coverage, PLAN_COMMAND_LIMIT, W };
+const api = { VERSION, LEVELS, answer, answerWith, withValueModel, rollout, choose, evaluate, rulesValue, clone, simulation, planningValue, planningCandidates, planningRollout, finishPlan, reserve, coverage, PLAN_COMMAND_LIMIT, W };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BreakMatchAI = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
+},
+"ai-learning/features.js":function(require,module,exports){
+/* Visible-information features shared by replay export and local neural inference. */
+(function(root){'use strict';
+const PARAMS=['serve','block','receive','toss','attack'],AREAS=['serve','block','side:0','side:1','receive','toss','attack'],PHASES=['serve','block','draw','receive','toss','attack'];
+const SCHEMA='break-visible-rally-v1',clip=(v,s=1)=>Number.isFinite(v)?Math.max(-2,Math.min(2,v/s)):0;
+const purposeCache=new WeakMap();function purpose(profile){if(purposeCache.has(profile))return purposeCache.get(profile);const flags=[0,0,0,0];function visit(n){if(!n||typeof n!=='object')return;if(['draw','retrieve','retrieve_slots','draw_to_hand_size','reveal_and_retrieve'].includes(n.kind))flags[0]=1;if(n.kind==='numeric'){if(['receive','chosen','all'].includes(n.parameter))flags[1]=1;if(['serve','toss','attack','chosen','all'].includes(n.parameter))flags[2]=1;}if(['watch','ban_action','invalidate_skill','force_judgment_failure'].includes(n.kind))flags[3]=1;for(const x of Object.values(n))if(x&&typeof x==='object'){if(Array.isArray(x))x.forEach(visit);else visit(x);}}visit(profile.program);purposeCache.set(profile,flags);return flags;}
+function extract(m,me,{names=false}={}){const k=m._kernel,s=k.state,x=[],keys=[],push=(name,v,scale=1)=>{keys.push(name);x.push(clip(v,scale));};
+ push('own_turn',s.turn.player===me?1:0);for(const phase of PHASES)push('phase_'+phase,s.turn.phase===phase?1:0);
+ push('ball_own',s.ball?.owner===me?1:0);push('ball_present',s.ball?1:0);for(const kind of ['serve','attack','block'])push('ball_'+kind,s.ball?.kind===kind?1:0);push('ball_offense',s.ball?.offense||0,12);
+ for(const [label,p]of [['self',me],['opponent',1-me]]){
+  for(const [z,scale]of [['hand',12],['deck',40],['sets',2],['drop',40],['event',8]])push(label+'_'+z,k.zone(p,z).length,scale);
+  push(label+'_event_over5',k.zone(p,'event').length>5?1:0);
+  const dropped=k.zone(p,'drop').filter(id=>k.card(id).printed.type==='character');push(label+'_drop_names',new Set(dropped.map(id=>k.effectiveName(id))).size,12);
+  for(const area of AREAS){const id=k.top(p,area),prefix=label+'_'+area;push(prefix+'_present',id?1:0);for(const param of PARAMS){const v=id?k.parameter(id,param):0;push(prefix+'_'+param,v==='dash'?-1:v,8);}push(prefix+'_guts',Math.max(0,k.zone(p,area).length-1),8);for(const year of [1,2,3])push(prefix+'_year'+year,id&&k.card(id).printed.year_tags.includes(year)?1:0);push(prefix+'_skill',id&&k.profile(id).program?1:0);}
+ }
+ // Only the acting player's hand identities are read. Opponent hand/deck/set
+ // identities, own deck order, RNG, future commands and outcome never enter x.
+ const hand=k.zone(me,'hand'),characters=hand.filter(id=>k.card(id).printed.type==='character');push('hand_characters',characters.length,12);push('hand_events',hand.length-characters.length,8);push('hand_names',new Set(characters.map(id=>k.card(id).printed.name)).size,10);
+ for(const param of PARAMS){const values=characters.map(id=>k.card(id).printed.parameters[param]).filter(Number.isInteger);push('hand_'+param+'_legal',values.length,12);push('hand_'+param+'_positive',values.filter(v=>v>0).length,12);push('hand_'+param+'_max',values.length?Math.max(...values):0,8);push('hand_'+param+'_mean',values.length?values.reduce((a,b)=>a+b,0)/values.length:0,8);}
+ const masks=Array(8).fill(0);for(const id of characters){const p=k.card(id).printed.parameters;let mask=0;for(const [i,role]of ['receive','toss','attack'].entries())if(p[role]>0)mask|=1<<i;masks[mask]++;}masks.forEach((n,i)=>push('hand_role_mask'+i,n,12));for(const year of [1,2,3])push('hand_year'+year,characters.filter(id=>k.card(id).printed.year_tags.includes(year)).length,12);
+ const purposes=[0,0,0,0];for(const id of hand){const flags=purpose(k.profile(id));flags.forEach((v,i)=>purposes[i]+=v);}purposes.forEach((n,i)=>push('hand_purpose'+i,n,8));
+ if(x.some(v=>!Number.isFinite(v)))throw Error('Non-finite learned feature');return names?{schema:SCHEMA,names:keys,values:x}:x;
+}
+const api={SCHEMA,extract};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.BreakLearnedFeatures=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
+
+},
+"ai-learning/network.js":function(require,module,exports){
+/* Small dense value network; inference has no Python/network dependency. */
+(function(root){'use strict';const Features=typeof module!=='undefined'&&module.exports?require('./features'):root.BreakLearnedFeatures,validated=new WeakSet();
+function validate(model){if(validated.has(model))return model;if(!model||model.schema!==Features.SCHEMA||!Array.isArray(model.mean)||model.mean.length<1||model.mean.length>512||!Array.isArray(model.scale)||model.mean.length!==model.scale.length||!Array.isArray(model.layers)||model.layers.length<3||model.layers.length>8)throw Error('Invalid learned model schema');let size=model.mean.length;for(const l of model.layers){if(l.input!==size||!Number.isInteger(l.output)||l.output<1||l.output>256||l.weights?.length!==l.input*l.output||l.bias?.length!==l.output||![...l.weights,...l.bias].every(Number.isFinite))throw Error('Invalid learned layer');size=l.output;}if(size!==1||![...model.mean,...model.scale].every(Number.isFinite)||model.scale.some(v=>v<=0))throw Error('Invalid learned normalization');validated.add(model);return model;}
+function predictFeatures(model,features){validate(model);if(features.length!==model.mean.length||!features.every(Number.isFinite))throw Error('Learned feature count mismatch');let x=features.map((v,i)=>(v-model.mean[i])/model.scale[i]);for(let index=0;index<model.layers.length;index++){const l=model.layers[index],y=Array(l.output);for(let o=0;o<l.output;o++){let v=l.bias[o];const offset=o*l.input;for(let i=0;i<l.input;i++)v+=l.weights[offset+i]*x[i];y[o]=index===model.layers.length-1?v:Math.max(0,v);}x=y;}const v=Math.max(-30,Math.min(30,x[0]));return 1/(1+Math.exp(-v));}
+function predict(model,m,actor){if(model.rulesFingerprint&&model.rulesFingerprint!==m._kernel.state.fingerprint)throw Error('Learned model rules mismatch');return predictFeatures(model,Features.extract(m,actor));}
+const api={validate,predict,predictFeatures,Features};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.BreakLearnedValue=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
+
+},
+"ai-learning/active-model.json":function(require,module,exports){
+module.exports={"enabled":false,"reason":"A trained candidate must pass held-out prediction, gameplay, legality and information-isolation gates before promotion."}
+;
 },
 "rules/host-contract.js":function(require,module,exports){
 /* Core-side structural contract. Renderers/AI answer it; rules remain authoritative. */

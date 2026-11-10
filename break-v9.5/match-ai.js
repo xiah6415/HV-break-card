@@ -10,10 +10,14 @@
 (function (root) {
 'use strict';
 const H = typeof module !== 'undefined' && module.exports ? require('./host-choice') : root.BreakHostChoice;
+const Learned = typeof module !== 'undefined' && module.exports ? require('./ai-learning/network') : root.BreakLearnedValue;
+const activeModel = typeof module !== 'undefined' && module.exports ? require('./ai-learning/active-model.json') : null;
+let valueContext=null;
+if(activeModel?.enabled){try{valueContext={model:Learned.validate(activeModel),scale:25};}catch{/* A corrupt optional model must not prevent the table from loading. */}}
 const PARAMS = ['serve', 'block', 'receive', 'toss', 'attack'];
 const STRUCTURAL = new Set(['event', 'receiver', 'setter', 'attacker', 'serve', 'turnEnd', 'defend', 'block', 'lossConfirm', 'mulligan', 'firstService', 'roll']);
 const SIMULATE = new Set(['event', 'activate_payment', 'optional', 'skill', 'target', 'parameter', 'mode', 'name', 'move_count', 'draw_count', 'mill_count', 'payment_count', 'target_count', 'entry_count', 'trigger_order', 'defend']);
-const VERSION='evidence-v2-20261110';
+const VERSION=valueContext?activeModel.version:'evidence-v2-20261110';
 const W = { hand: 3.5, handExtra: 1, handCap: 5, opponentHand: 0.85, offense: 4, offenseCap: 9, offenseExtra: 1, guts: 0.3, failReceive: 300, rally: 1000 };
 
 const int = v => Number.isInteger(v) ? v : 0;
@@ -225,7 +229,15 @@ function planningValue(m,me,base){
   const defenses=zone(m,1-me,'hand').filter(id=>k.card(id).printed.type==='character').map(id=>printed(m,id,'receive')).filter(Number.isInteger),def=defenses.length?Math.max(...defenses):0,margin=b.offense-def;
   v+=margin>0?Math.max(0,def)*3+32+Math.min(10,margin)*.3:Math.max(0,b.offense)*3;
  }
- return v;
+ return v+learnedValue(m,me);
+}
+function learnedValue(m,me){if(!valueContext)return 0;try{const p=Learned.predict(valueContext.model,m,me);return Number.isFinite(p)?valueContext.scale*(2*p-1):0;}catch{return 0;}}
+// Synchronous scoped inference keeps offline experiments separate from the
+// promoted default; it never changes the Match or the card rules.
+function withValueModel(model,run,{scale=25}={}){
+ if(!Learned||!Number.isFinite(scale)||scale<0||scale>100||typeof run!=='function')throw Error('Invalid learned evaluator');
+ Learned.validate(model);const previous=valueContext;valueContext={model,scale};
+ try{const result=run();if(result&&typeof result.then==='function')throw Error('Learned evaluator callback must be synchronous');return result;}finally{valueContext=previous;}
 }
 function planningCandidates(r,limit=10){
  const list=(candidates(r)||[]).filter(v=>legal(r,v)),pass=list.findIndex(v=>v===null||v===false);
@@ -309,6 +321,6 @@ function answer(m, r, options = {}) {
 }
 // 以暫時權重回答（調參／難度用）：同步執行，結束後還原
 function answerWith(weights, m, r, options) { const saved = { ...W }; Object.assign(W, weights || {}); try { return answer(m, r, options); } finally { Object.assign(W, saved); } }
-const api = { VERSION, LEVELS, answer, answerWith, rollout, choose, evaluate, rulesValue, clone, simulation, planningValue, planningCandidates, planningRollout, finishPlan, reserve, coverage, PLAN_COMMAND_LIMIT, W };
+const api = { VERSION, LEVELS, answer, answerWith, withValueModel, rollout, choose, evaluate, rulesValue, clone, simulation, planningValue, planningCandidates, planningRollout, finishPlan, reserve, coverage, PLAN_COMMAND_LIMIT, W };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BreakMatchAI = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,0 +1,15 @@
+'use strict';
+// Inject the candidate into an isolated page response only; never enable it on
+// production or change the on-disk active model to test an unpromoted candidate.
+const fs=require('node:fs'),path=require('node:path'),root=path.resolve(__dirname,'../..'),T=require(root+'/browser-test-helpers.cjs'),AI=require(root+'/match-ai');
+const [directory]=process.argv.slice(2);if(!directory)throw Error('Usage: browser-e2e.cjs experiment-directory');const model=JSON.parse(fs.readFileSync(directory+'/model/model.json')),parity=JSON.parse(fs.readFileSync(directory+'/model/parity.json')),active=fs.readFileSync(root+'/ai-learning/active-model.json','utf8'),source=fs.readFileSync(root+'/index.html','utf8');T.assert(source.includes(active),'built active-model module present');const html=source.replace(active,JSON.stringify({...model,enabled:true})),url='http://127.0.0.1:8123/';
+(async()=>{const b=await T.browser(),report={cases:[],parityCases:0,maximumParityError:0,productionModelChanged:false};try{
+ for(const size of T.sizes)for(const offense of [2,4]){
+  const f=T.fixture({name:'neural-'+offense,codes:['P01-088','D04-011','D02-005','D03-007','D03-007'],prepare:({m,k,put})=>{for(const code of ['P01-088','D01-009','D03-007','D01-009','D03-007'])put(code,'hand',1);put('D04-011','receive',1);put('D02-005','toss',1);Object.assign(m._m,{actor:1,pc:'receiveEvent'});k.state.turn={id:1,player:1,phase:'receive',step:'free'};k.state.ball={kind:'attack',offense,owner:0};}}),m=new T.Match(f.options);m.restore(f.snapshot);const expected=AI.withValueModel(model,()=>AI.answer(m,m.request(1),{level:'hard'}));
+  const wrapped={newPage:async options=>{const p=await b.newPage(options);await p.route(url,route=>route.fulfill({status:200,contentType:'text/html',body:html}));return p;}};
+  const p=await T.load(wrapped,size,{fixture:{...f,options:{...f.options,aiLevel:'hard'}},url});await T.ready(p);T.assert.equal(await p.evaluate(()=>BreakMatchPilot.AI_VERSION),model.version);T.assert.deepEqual(await p.evaluate(()=>commandTrace[0]?.answer?.value),expected.value);await T.check(p);
+  if(report.parityCases===0){await p.addScriptTag({path:root+'/ai-learning/features.js'});await p.addScriptTag({path:root+'/ai-learning/network.js'});const values=await p.evaluate(({model,parity})=>parity.map(row=>BreakLearnedValue.predictFeatures(model,row.features)),{model,parity});values.forEach((v,i)=>{report.maximumParityError=Math.max(report.maximumParityError,Math.abs(v-parity[i].probability));});report.parityCases=values.length;T.assert(report.maximumParityError<=1e-5);}
+  report.cases.push({width:size[0],offense,version:model.version,firstAnswerMatchesNode:true});await p.close();console.log('Neural browser',size[0],offense,'passed');
+ }
+ T.assert.equal(fs.readFileSync(root+'/ai-learning/active-model.json','utf8'),active);report.passed=true;fs.writeFileSync(directory+'/evaluation/browser-safety.json',JSON.stringify(report,null,2));
+ }finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

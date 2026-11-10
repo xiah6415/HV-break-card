@@ -1,0 +1,17 @@
+{
+  "schema": "break-neural-promotion-v1",
+  "declaredBeforeTraining": true,
+  "scoreScale": 25,
+  "evaluationSeedBase": 2026111051,
+  "deckPairs": 8,
+  "games": 16,
+  "minimumWins": 12,
+  "maximumIllegal": 0,
+  "maximumMutation": 0,
+  "maximumInformationLeak": 0,
+  "maximumParityError": 0.00001,
+  "requireValidationBceBetterThanConstant": true,
+  "requireTestBceBetterThanConstant": true,
+  "requireNoIncreaseInRoleExhaustions": true,
+  "note": "12/16 against the frozen baseline has one-sided exact binomial p=0.0384 under independent fair games; paired games are dependent, so this is a conservative operational gate rather than a statistical proof of general superiority. No tuning on held-out match outcomes."
+}
