@@ -14,6 +14,12 @@ for(let i=0;i<record.frames.length;i++){const s=Replay.at(record,i).state,n=s.pl
  const start=await p.locator('[data-r-position]').textContent();await p.locator('[data-r-next]').click();T.assert.notEqual(await p.locator('[data-r-position]').textContent(),start);await p.locator('[data-r-prev]').click();T.assert.equal(await p.locator('[data-r-position]').textContent(),start);
  const seek=async step=>{await p.locator('[data-r-range]').fill(String(step));await p.locator('[data-r-range]').dispatchEvent('input');};
  await seek(interesting);const state=Replay.at(record,interesting).state;
+ // The progress slider and playback buttons stay together while the sheet scrolls.
+ await p.locator('#sheetBox').evaluate(el=>{el.scrollTop=el.scrollHeight;});await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ T.assert(await p.locator('#sheetBox').evaluate(el=>el.scrollTop>100));
+ for(const selector of ['[data-r-range]','[data-r-play]','[data-r-next]','[data-r-position]'])T.assert(await p.locator(selector).evaluate(el=>{const r=el.getBoundingClientRect(),b=document.querySelector('#sheetBox').getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom&&r.bottom<=innerHeight;}),'visible after scrolling: '+selector);
+ T.assert(await p.locator('[data-r-range]').evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el;}),'timeline remains clickable above the board');
+ await p.locator('[data-r-range]').press('Home');T.assert.equal(await p.locator('[data-r-range]').inputValue(),'0');await seek(interesting);
  for(const [i,player]of state.players.entries()){
   T.assert.equal(await p.locator('[data-r-hand="'+i+'"] [data-r-card]').count(),player.hand.length);
   for(const role of ['serve','receive','toss','attack','center_blocker','side_blocker']){
