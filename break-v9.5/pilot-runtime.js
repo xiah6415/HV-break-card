@@ -1999,7 +1999,7 @@ const H = typeof module !== 'undefined' && module.exports ? require('./host-choi
 const PARAMS = ['serve', 'block', 'receive', 'toss', 'attack'];
 const STRUCTURAL = new Set(['event', 'receiver', 'setter', 'attacker', 'serve', 'turnEnd', 'defend', 'block', 'lossConfirm', 'mulligan', 'firstService', 'roll']);
 const SIMULATE = new Set(['event', 'activate_payment', 'optional', 'skill', 'target', 'parameter', 'mode', 'name', 'move_count', 'draw_count', 'mill_count', 'payment_count', 'target_count', 'entry_count', 'trigger_order', 'defend']);
-const VERSION='evidence-v1-20261108';
+const VERSION='evidence-v2-20261110';
 const W = { hand: 3.5, handExtra: 1, handCap: 5, opponentHand: 0.85, offense: 4, offenseCap: 9, offenseExtra: 1, guts: 0.3, failReceive: 300, rally: 1000 };
 
 const int = v => Number.isInteger(v) ? v : 0;
@@ -2068,6 +2068,37 @@ function evaluate(m, me, base) {
 // ---------- 規則策略（模擬內部與結構決策共用）
 function cardIds(r) { return r.options.filter(o => typeof o.value === 'string' && o.card).map(o => o.value); }
 function best(list, score) { let b = null, s = -Infinity; for (const x of list) { const v = score(x); if (v > s) { s = v; b = x; } } return b; }
+// A future receive/toss/attack line needs distinct physical cards and different
+// adjacent names. Keep alternative entry names for duo cards.
+function coverage(m,me,hand=zone(m,me,'hand')){
+ const choices=['receive','toss','attack'].map(role=>{
+  const groups=new Map();for(const id of hand){if(K(m).card(id).printed.type!=='character')continue;
+   const value=printed(m,id,role);if(value===null)continue;const score=2+(value>0?3:0)+Math.min(6,Math.max(0,value))*.25;
+   for(const name of K(m).entryNames(id)){const a=groups.get(name)||[];a.push({id,name,score});groups.set(name,a);}
+  }
+  // Only two other cards/names can be occupied. These bounds retain alternatives
+  // without letting large hands turn the three-role matching into an unbounded search.
+  const order=[...groups.values()].map(a=>a.sort((a,b)=>b.score-a.score).slice(0,3)).sort((a,b)=>b[0].score-a[0].score);
+  return [{id:null,name:null,score:0},...order.slice(0,4).flat()];
+ });let value=0;
+ for(const r of choices[0])for(const s of choices[1]){
+  if(r.id&&s.id&&(r.id===s.id||r.name===s.name))continue;
+  for(const a of choices[2]){if(a.id&&(a.id===r.id||a.id===s.id||s.id&&a.name===s.name))continue;value=Math.max(value,r.score+s.score+a.score);}
+ }
+ return value;
+}
+function resourceCards(m,r,toHand=false){
+ const ids=cardIds(r),selected=[];
+ for(let i=0;i<r.input.min;i++){
+  const score=id=>{const c=K(m).card(id),owner=c.owner,hand=zone(m,owner,'hand').filter(x=>!selected.includes(x));
+   if(toHand){const held=[...hand,...selected.filter(x=>K(m).card(x).owner===owner)];return worth(m,id)+4*(coverage(m,owner,[...new Set([...held,id])])-coverage(m,owner,held));}
+   const p=purpose(K(m).profile(id)),event=hand.includes(id)&&c.printed.type==='event'?3+(p.receive?5:0)+(p.resource?2:0):0;
+   return -worth(m,id)-event-(hand.includes(id)?4*(coverage(m,owner,hand)-coverage(m,owner,hand.filter(x=>x!==id))):0);
+  };
+  const id=best(ids.filter(x=>!selected.includes(x)),score);if(id===null)break;selected.push(id);
+ }
+ return selected;
+}
 function rulesValue(m, r) {
   const me = r.actor, b = ball(m), off = b && b.owner !== me ? b.offense : 0, ids = cardIds(r);
   switch (r.kind) {
@@ -2093,10 +2124,10 @@ function rulesValue(m, r) {
       if (!cards.length) return H.aiValue(r);
       return { cards, center: cards[0] };
     }
-    case 'guts': case 'payment_cards': return ids.slice().sort((a, b) => worth(m, a) - worth(m, b)).slice(0, r.input.min);
+    case 'guts': case 'payment_cards': return resourceCards(m,r);
     case 'move_cards': {
       const toHand = /hand/.test(String(r.context?.destination || ''));
-      return ids.slice().sort((a, b) => toHand ? worth(m, b) - worth(m, a) : worth(m, a) - worth(m, b)).slice(0, r.input.min);
+      return resourceCards(m,r,toHand);
     }
     case 'defend': return 'receive';
     case 'parameter': return preferredParameter(m,r)||H.aiValue(r);
@@ -2172,7 +2203,7 @@ function planningValue(m,me,base){
  if(rallyOver(m,base)){if(m._m.loser===me)return -W.rally;if(m._m.loser===1-me)return W.rally;}
  const k=K(m),hand=zone(m,me,'hand');let v=resourceValue(m,me)+reserve(m,me);
  // Preserve future role coverage and enough Guts for the exposed character's skill.
- for(const role of ['receive','toss','attack']){const nums=hand.filter(id=>k.card(id).printed.type==='character').map(id=>printed(m,id,role)).filter(n=>Number.isInteger(n)&&n>0);if(nums.length)v+=3+Math.min(6,Math.max(...nums))*.6;}
+ v+=coverage(m,me,hand);
  for(const role of [...PARAMS,'side:0','side:1']){const n=Math.max(0,zone(m,me,role).length-1),id=top(m,me,role);v+=n*.8;if(id){const costs=purpose(k.profile(id)).guts.filter(c=>c>0);if(costs.length&&n>=Math.min(...costs))v+=3;}}
  const b=ball(m);
  if(b?.owner===me){
@@ -2188,11 +2219,7 @@ function planningCandidates(r,limit=10){
  if(pass>=0)list.unshift(...list.splice(pass,1));return list.slice(0,limit);
 }
 function planRules(m,r){
- if(['guts','payment_cards'].includes(r.kind)){
-  const ids=cardIds(r),score=id=>worth(m,id)+(K(m).card(id).printed.type==='event'?reserveFor(id):0);
-  function reserveFor(id){const p=purpose(K(m).profile(id));return 3+(p.receive?5:0)+(p.resource?2:0);}
-  return ids.slice().sort((a,b)=>score(a)-score(b)).slice(0,r.input.min);
- }
+ // Use the same resource ordering in previews and in the real answer.
  if(r.kind==='parameter'){const value=preferredParameter(m,r);if(value&&legal(r,value))return value;}
  return safeRules(m,r);
 }
@@ -2268,7 +2295,7 @@ function answer(m, r, options = {}) {
 }
 // 以暫時權重回答（調參／難度用）：同步執行，結束後還原
 function answerWith(weights, m, r, options) { const saved = { ...W }; Object.assign(W, weights || {}); try { return answer(m, r, options); } finally { Object.assign(W, saved); } }
-const api = { VERSION, LEVELS, answer, answerWith, rollout, choose, evaluate, rulesValue, clone, simulation, planningValue, planningCandidates, planningRollout, finishPlan, reserve, PLAN_COMMAND_LIMIT, W };
+const api = { VERSION, LEVELS, answer, answerWith, rollout, choose, evaluate, rulesValue, clone, simulation, planningValue, planningCandidates, planningRollout, finishPlan, reserve, coverage, PLAN_COMMAND_LIMIT, W };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BreakMatchAI = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
