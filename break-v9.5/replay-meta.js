@@ -11,9 +11,17 @@ function schoolCounts(cards,library){
  }
  return [...counts].sort(([a,n],[b,m])=>m-n||a.localeCompare(b));
 }
-function schoolUsage(records,library){
+function schoolUsage(entries,library){
  const counts=new Map();
- for(const record of records)for(const deck of record.options.decks){
+ const seen=new Map();
+ for(const {deck,player,vsAI} of entries){
+  if(!player||player==='AI')continue;
+  if(vsAI){
+   if(!seen.has(player))seen.set(player,new Set());
+   const decks=seen.get(player),key=signature(deck.map(no=>library.card(no)?.code||no));
+   if(decks.has(key))continue;
+   decks.add(key);
+  }
   const [[school,first]=[],[,second]=[]]=schoolCounts(deck,library);
   const label=school&&first!==second?school:'混合／無主校';
   counts.set(label,(counts.get(label)||0)+1);
