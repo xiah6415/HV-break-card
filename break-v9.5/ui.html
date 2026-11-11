@@ -2070,7 +2070,7 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
       const total=counts.reduce((sum,[,count])=>sum+count,0);
       const colors=['#2f7c83','#d1753a','#8e6db0','#cb5472','#6b8e43','#5279bd','#ad8735','#839598'];
       const rows=counts.slice(0,7);
-      if(counts.length>7)rows.push(['其他'],counts.slice(7).reduce((sum,[,count])=>sum+count,0)]);
+      if(counts.length>7)rows.push(['其他',counts.slice(7).reduce((sum,[,count])=>sum+count,0)]);
       let start=0;
       const segments=rows.map(([,count],i)=>{
         const end=start+count;
