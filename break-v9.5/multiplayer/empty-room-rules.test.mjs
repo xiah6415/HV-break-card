@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import {ref,set,get,update,remove} from 'firebase/database';
+import * as database from 'firebase/database';
+import {FirebaseRooms} from '../firebase-room-client.js';
 const env=await initializeTestEnvironment({projectId:'demo-break-multi',database:{host:'127.0.0.1',port:9000,rules:fs.readFileSync(new URL('../database.rules.json',import.meta.url),'utf8')}});
 const host=env.authenticatedContext('host').database(),guest=env.authenticatedContext('guest').database(),stranger=env.authenticatedContext('stranger').database();
 let count=0;
@@ -29,7 +31,9 @@ try{
  await no(set(ref(guest,'rooms/EMPTY001/presence/guest/new'),{name:'guest',at:1}));
  await env.withSecurityRulesDisabled(async ctx=>assert.equal((await get(ref(ctx.database(),'rooms/EMPTY001/bundle/checkpointJSON'))).val(),'retained'));
  for(const [i,votes] of [{host:'current'},{guest:'current'},{host:'current',guest:'current'}].entries()){
-  const id='VOTES00'+i;await seed(id,{votes,status:'finished'});await no(close(host,id));await no(close(guest,id));
+  const id='VOTES00'+i;await seed(id,{votes,status:'finished',presence:present});await no(close(host,id));
+  await yes(remove(ref(host,'rooms/'+id+'/presence/host/h1')));await no(close(host,id));
+  await yes(remove(ref(guest,'rooms/'+id+'/presence/guest/g1')));await yes(close(guest,id));
  }
  await seed('STALE001',{votes:{host:'old-match',guest:'old-match'},status:'finished'});
  await yes(close(guest,'STALE001'));
@@ -40,5 +44,16 @@ try{
  await no(close(host,'MULTITAB'));
  // A join wins the race before the close write: server rejects closure.
  await seed('JOINRACE');await yes(set(ref(guest,'rooms/JOINRACE/presence/guest/new'),{name:'guest',at:1}));await no(close(host,'JOINRACE'));
+ await seed('LEAVE001',{presence:present,votes:{host:'current',guest:'current'},status:'finished'});
+ const errors=[];
+ const client=(uid,db,connection)=>Object.assign(new FirebaseRooms({D:database,db},{error:error=>errors.push(error)}),{
+  user:{uid},online:true,room:'LEAVE001',connection
+ });
+ await client('host',host,'h1').leave();
+ assert.equal((await get(ref(guest,'rooms/LEAVE001/meta/status'))).val(),'finished');
+ await client('guest',guest,'g1').leave();
+ assert.equal((await get(ref(host,'rooms/LEAVE001/meta/status'))).val(),'closed');
+ assert.equal((await get(ref(host,'lobby/LEAVE001'))).exists(),false);
+ assert.deepEqual(errors,[]);
  console.log('Empty-room rules: '+count+' checks passed (both seats, rematch, stale votes, AI, tabs, race, terminal close, retained checkpoint)');
 }finally{await env.clearDatabase();await env.cleanup();}

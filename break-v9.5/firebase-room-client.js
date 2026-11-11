@@ -165,7 +165,7 @@ export class FirebaseRooms{
    if(!meta||meta.status==='closed'||![meta.p0,meta.p1].includes(this.user.uid))return;
    const presence=(await this.D.get(this.ref(root+'presence'))).val()||{};
    if(Object.keys(presence[meta.p0]||{}).length||(meta.p1!=='AI'&&Object.keys(presence[meta.p1]||{}).length))return;
-   // Rules atomically recheck both seats and current-match rematch votes.
+   // Rules recheck both seats before allowing a player to close an empty room.
    await this.D.update(this.ref(root+'meta'),{status:'closed',emptyClosed:true});
    await this.D.remove(this.ref('lobby/'+id));
   }catch(e){if(!/permission.denied/i.test(String(e.code||e.message)))this.error(e);}

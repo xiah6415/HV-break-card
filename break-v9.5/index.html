@@ -716,6 +716,16 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; color
 .account-panel {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 16px;border:1px solid var(--line);background:var(--surface);border-radius:14px;margin-top:14px;}.account-panel strong {font-size:14px;}.account-panel p {margin:4px 0 0;font-size:11px;color:var(--muted);}.account-panel .opts {gap:6px;margin:0;}.account-panel .chip {min-height:38px;}body.playing #accountPanel {display:none;}.cloud-row {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);}.cloud-row small {display:block;color:var(--muted);font-size:11px;margin-top:4px;}.cloud-row strong {overflow-wrap:anywhere;}.cloud-row .opts {margin:0;gap:6px;}
 #replayList .cloud-row>div{min-width:0;overflow-wrap:anywhere;}
 .public-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:12px;margin-top:16px}.public-cards figure{margin:0;min-width:0}.public-cards img{width:100%;border-radius:8px}.public-cards figcaption{font-size:12px;overflow-wrap:anywhere;margin-top:5px}#sheet[data-kind="public"] .box{display:block}#sheet[data-kind="public"] h3{padding:6px 0 12px}#sheet[data-kind="public"] .opts{margin:12px 0}#sheet[data-kind="public"] .closer{margin-top:16px}.public-close{float:right;margin-left:12px}#publicSearch{min-width:0;width:100%;padding:10px 12px;min-height:42px;background:var(--sunk);color:var(--ink);border:1px solid var(--line);border-radius:10px}
+.school-usage{clear:both;padding:12px;margin:0 0 12px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}
+.school-usage h4,.school-usage p{margin:0 0 6px}
+.school-usage-chart{display:grid;grid-template-columns:minmax(88px,35%) minmax(0,1fr);align-items:center;gap:12px}
+.school-usage-chart[hidden]{display:none}
+.school-usage-pie{width:min(100%,150px);aspect-ratio:1;border-radius:50%;border:1px solid var(--line);justify-self:center}
+.school-usage-chart ul{list-style:none;padding:0;margin:0;display:grid;gap:5px}
+.school-usage-chart li{display:grid;grid-template-columns:8px minmax(0,1fr) auto auto;align-items:center;gap:5px;font-size:12px;font-variant-numeric:tabular-nums}
+.school-usage-chart li span{overflow-wrap:anywhere}
+.school-usage-dot{width:8px;height:8px;border-radius:2px}
+.school-usage-chart small{color:var(--muted);white-space:nowrap}
 .account-person{display:flex;align-items:center;gap:12px}.player-avatar,.player-avatar-img,.player-avatar-fallback{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;flex-shrink:0;border-radius:50%;object-fit:cover;vertical-align:middle;background:var(--sunk)}.player-avatar>.player-avatar-img{width:36px;height:36px}.cloud-row .player-avatar-img,.cloud-row .player-avatar-fallback{width:24px;height:24px}.profile-preview{width:96px;height:96px;display:grid;place-items:center;border-radius:50%;overflow:hidden;background:var(--sunk);font-size:40px}.profile-preview img{width:96px;height:96px;object-fit:cover}#profileName{width:100%;min-width:0;padding:10px;background:var(--sunk);color:var(--ink);border:1px solid var(--line);border-radius:8px}#profileFile{width:100%;min-width:0}
 
 /* Non-blocking, local presentation: no commands are dispatched by these effects. */
@@ -984,7 +994,7 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
         <div class="ol-code" id="olWaitCode"></div>
         <div class="ol-wait"><span class="dots" id="olWaitText">等待朋友加入</span></div>
         <button class="btn wide" type="button" id="olShare">分享邀請</button>
-        <button class="btn outline wide" type="button" id="olCancel">取消房間</button>
+        <button class="btn outline wide" type="button" id="olCancel">離開房間</button>
       </div>
     </div>
     <details class="panel advanced-settings" id="advancedSettings"><summary>進階設定</summary><div class="advanced-content">
@@ -4098,18 +4108,35 @@ root.BreakReplayUI={render};})(globalThis);
 (function(root){'use strict';
 const normalize=no=>String(no).replace(/^HV-?/,'');
 function signature(cards){const counts={};for(const no of cards)counts[normalize(no)]=(counts[normalize(no)]||0)+1;return JSON.stringify(Object.entries(counts).sort(([a],[b])=>a.localeCompare(b)));}
+function schoolCounts(cards,library){
+ const counts=new Map();
+ for(const no of cards){
+  const card=library.card(no);
+  if(card?.kind!=='C')continue;
+  for(const school of new Set(card.schoolTags||[]))counts.set(school,(counts.get(school)||0)+1);
+ }
+ return [...counts].sort(([a,n],[b,m])=>m-n||a.localeCompare(b));
+}
+function schoolUsage(records,library){
+ const counts=new Map();
+ for(const record of records)for(const deck of record.options.decks){
+  const [[school,first]=[],[,second]=[]]=schoolCounts(deck,library);
+  const label=school&&first!==second?school:'混合／無主校';
+  counts.set(label,(counts.get(label)||0)+1);
+ }
+ return [...counts].sort(([a,n],[b,m])=>m-n||a.localeCompare(b));
+}
 function deckName(cards,catalog,library){
  const key=signature(cards);
  for(const d of Object.values(catalog)){const list=Object.entries(d.cards).flatMap(([no,n])=>Array(n).fill(no));if(signature(list)===key)return d.name;}
- const counts=new Map();for(const no of cards){const c=library.card(no);if(c?.kind!=='C')continue;for(const tag of c.schoolTags||[])counts.set(tag,(counts.get(tag)||0)+1);}
- const schools=[...counts].sort(([a,n],[b,m])=>m-n||a.localeCompare(b));
+ const schools=schoolCounts(cards,library);
  return (schools.length?schools.filter(([,n])=>n>=schools[0][1]/2).map(([s])=>s).join('／'):'混合')+'（自訂牌組）';
 }
 function dateTime(value){const d=new Date(value);if(!Number.isFinite(d.getTime()))return '時間不明';const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;}
 function labels(record,catalog,library){return record.options.decks.map(d=>deckName(d,catalog,library));}
 function number(id){if(!/^[a-f0-9]{32}$/.test(id))throw Error('無效對局編號');return 'BK-'+id.toUpperCase();}
 function parseNumber(value){const id=String(value).trim().replace(/^BK-/i,'').toLowerCase();if(!/^\d{8,}$/.test(id)&&!/^[a-f0-9]{32}$/.test(id))throw Error('請輸入完整對局編號，例如26110801');return id;}
-const api={dateTime,labels,deckName,number,parseNumber};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.BreakReplayMeta=api;
+const api={dateTime,labels,deckName,number,parseNumber,schoolUsage};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.BreakReplayMeta=api;
 })(globalThis);
 
 /* Permanent public replay aliases. Atomic paired create prevents collisions. */
@@ -5272,7 +5299,7 @@ root.BreakEngine={DEF,DECKS,nm,isC,st,short:c=>nm(c).split(' ')[0],val:c=>DEF[c]
   }
   function confirmGameAction(kind){
     if(isSpectating()&&kind==='surrender')return;const surrender=kind==='surrender',current=session,id=OL.inGame?session?.last?.view.match.id:session?.match?._m.id;
-    openSheet(`<h3>${surrender?'確定投降？':'回到主頁？'}</h3><p>${surrender?'投降會結束整場對局，對手獲勝；無法 Undo。':OL.inGame?'將離開房間並回到主頁，這不會判定投降。對手仍在房內時可繼續接手；雙方離開且未確認再來一局時，房間會自動關閉。':'目前對局會保存在此裝置，可從主頁繼續。'}</p><p id="exitMessage" role="alert"></p><div class="opts"><button class="opt ${surrender?'danger':'primary'}" id="confirmGameAction" type="button">${surrender?'確認投降':'確認回到主頁'}</button><button class="opt" id="cancelGameAction" type="button">繼續對局</button></div>`);
+    openSheet(`<h3>${surrender?'確定投降？':'回到主頁？'}</h3><p>${surrender?'投降會結束整場對局，對手獲勝；無法 Undo。':OL.inGame?'將離開房間並回到主頁，這不會判定投降。對手仍在房內時可繼續接手；雙方離房後，房間會自動關閉。':'目前對局會保存在此裝置，可從主頁繼續。'}</p><p id="exitMessage" role="alert"></p><div class="opts"><button class="opt ${surrender?'danger':'primary'}" id="confirmGameAction" type="button">${surrender?'確認投降':'確認回到主頁'}</button><button class="opt" id="cancelGameAction" type="button">繼續對局</button></div>`);
     $('cancelGameAction').onclick=closeSheet;
     $('confirmGameAction').onclick=async()=>{const button=$('confirmGameAction');button.disabled=true;try{
       const now=OL.inGame?session?.last?.view.match.id:session?.match?._m.id;
@@ -5425,11 +5452,69 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
     }catch(e){if(generation===publicGeneration&&$('publicMessage'))$('publicMessage').textContent='讀取失敗，請按重新整理重試：'+olFriendly(e);}
     finally{if(generation===publicGeneration){publicBusy=false;if($('publicRefresh')){$('publicRefresh').disabled=false;$('publicMore').disabled=false;}}}
   }
+  let schoolUsageRequest=0;
+  async function loadSchoolUsage(){
+    const panel=$('publicSchoolUsage');
+    const request=++schoolUsageRequest;
+    const current=()=>panel.isConnected&&request===schoolUsageRequest;
+    const status=panel.querySelector('[role="status"]');
+    const chart=panel.querySelector('.school-usage-chart');
+    chart.hidden=true;
+    status.textContent='讀取最近對局…';
+    try{
+      const {D}=OL.client;
+      const recent=D.query(OL.client.ref('publicReplayIndex'),D.orderByChild('createdAt'),D.limitToLast(20));
+      const snapshot=await D.get(recent);
+      const ids=[];
+      snapshot.forEach(child=>{ids.push(child.key);});
+      const records=[];
+      let cursor=0;
+      const read=async()=>{
+        while(current()&&cursor<ids.length){
+          const id=ids[cursor++];
+          try{
+            const replay=await D.get(OL.client.ref('publicReplays/'+id));
+            if(replay.exists())records.push(BreakMatchPilot.Replay.parse(replay.val()));
+          }catch{/* An unavailable replay does not count toward the sample. */}
+        }
+      };
+      await Promise.all(Array.from({length:Math.min(4,ids.length)},read));
+      if(!current())return;
+      if(!records.length){
+        status.textContent=ids.length?'暫時讀不到回放統計，請重新整理。':'目前沒有公開回放可統計。';
+        return;
+      }
+      const counts=BreakReplayMeta.schoolUsage(records,CL);
+      const total=counts.reduce((sum,[,count])=>sum+count,0);
+      const colors=['#2f7c83','#d1753a','#8e6db0','#cb5472','#6b8e43','#5279bd','#ad8735','#839598'];
+      const rows=counts.slice(0,7);
+      if(counts.length>7)rows.push(['其他'],counts.slice(7).reduce((sum,[,count])=>sum+count,0)]);
+      let start=0;
+      const segments=rows.map(([,count],i)=>{
+        const end=start+count;
+        const segment=colors[i]+' '+(start/total*100)+'% '+(end/total*100)+'%';
+        start=end;
+        return segment;
+      });
+      chart.querySelector('.school-usage-pie').style.background='conic-gradient('+segments.join(',')+')';
+      chart.querySelector('ul').innerHTML=rows.map(([school,count],i)=>
+        '<li><span class="school-usage-dot" style="background:'+colors[i]+'" aria-hidden="true"></span><span>'+esc(school)+'</span><strong>'+((count/total)*100).toFixed(1)+'%</strong><small>'+count+' 次</small></li>'
+      ).join('');
+      status.textContent='最近 '+records.length+' 場公開回放・'+total+' 次牌組出場（含 AI 席）'+(records.length<ids.length?'・部分回放未能讀取':'');
+      chart.hidden=false;
+    }catch{
+      if(current())status.textContent='暫時讀不到回放統計，請重新整理。';
+    }
+  }
   async function openPublic(target='me'){
     try{await olLoad();}catch{olToast('公開牌組暫時無法連線，請稍後重試');return;}
     publicGeneration++;publicBusy=false;publicRows=[];publicCursor=null;publicMore=false;
     publicSheet(`<h3>${target==='ai'?'選擇 AI 公開牌組':'近期公開牌組'}</h3><p class="sub">大家主動分享的牌組。搜尋已載入的名稱、學校或作者；可載入更早牌組。新建／匯入牌組預設公開；設定為私人的牌組不會公開。</p><div class="opts"><button class="chip" id="publicPublish" type="button">公開目前牌組</button><button class="chip" id="publicRefresh" type="button">重新整理</button></div><p class="sub">公開分享需 Google 登入並選擇一副牌組，瀏覽及複製不需登入。</p><label class="field">搜尋<input type="search" id="publicSearch" placeholder="牌組名稱、學校、作者"></label><p class="sub" id="publicCount"></p><p id="publicMessage" role="status"></p><div id="publicRows"></div><button class="chip" id="publicMore" type="button" hidden>載入更早牌組</button>`);
-    $('publicSearch').oninput=renderPublic;$('publicRefresh').onclick=()=>loadPublic(true);$('publicMore').onclick=()=>loadPublic();
+    if(target!=='ai'){
+      $('sheetBox').querySelector('h3').insertAdjacentHTML('afterend','<section id="publicSchoolUsage" class="school-usage" aria-label="近期出場牌組的學校與隊伍分布"><h4>近期出場牌組・學校／隊伍分布</h4><p class="sub" role="status"></p><div class="school-usage-chart" hidden><div class="school-usage-pie" aria-hidden="true"></div><ul aria-label="各學校與隊伍出場比例"></ul></div></section>');
+      void loadSchoolUsage();
+    }
+    $('publicSearch').oninput=renderPublic;$('publicRefresh').onclick=()=>{if($('publicSchoolUsage'))void loadSchoolUsage();return loadPublic(true);};$('publicMore').onclick=()=>loadPublic();
     $('publicRows').onclick=e=>{const b=e.target.closest('[data-public-view]');if(b)publicDetail(b.dataset.publicView,target);};
     $('publicPublish').onclick=publishPublic;accountRender();await loadPublic(true);
   }
@@ -5574,7 +5659,7 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
   $('olJoin').onclick = () => olJoin($('olCode').value)();
   $('olCode').onkeydown = e => { if (e.key === 'Enter') olJoin($('olCode').value)(); };
   $('olRooms').addEventListener('click', e => { const empty=e.target.closest('[data-ol-close-empty]');if(empty){const id=empty.dataset.olCloseEmpty;openSheet('<h3>關閉這間空房？</h3><p>房號 '+esc(id)+'。只有無玩家、無觀眾且未確認再戰的房間可以關閉；已保存的紀錄與回放保留。</p><button class="opt danger" type="button" id="confirmEmptyRoomClose">確認關閉空房</button><p id="emptyRoomCloseError" role="alert"></p>');$('confirmEmptyRoomClose').onclick=async()=>{const b=$('confirmEmptyRoomClose');b.disabled=true;try{await OL.client.closeEmptyRoom(id);closeSheet();olToast('空房已關閉');}catch(err){if($('emptyRoomCloseError'))$('emptyRoomCloseError').textContent=olFriendly(err);b.disabled=false;}};return;}const watch=e.target.closest('[data-ol-watch]');if(watch){watchRoom(watch.dataset.olWatch);return;}const del=e.target.closest('[data-ol-delete]');if(del){const id=del.dataset.olDelete;openSheet('<h3>刪除已結束的房間？</h3><p>房號 '+esc(id)+' 將從大廳移除。已保存的對局紀錄與公開回放會保留。</p><button class="opt danger" type="button" id="confirmRoomDelete">確認刪除房間</button>');$('confirmRoomDelete').onclick=olRun(async()=>{await OL.client.deleteRoom(id);closeSheet();});return;}const b = e.target.closest('[data-ol-join]'); if (b) olJoin(b.dataset.olJoin)(); });
-  $('olCancel').onclick = olRun(async () => { await (OL.authority?.mine?OL.client.close():OL.client.leave()); });
+  $('olCancel').onclick = olRun(async () => { await OL.client.leave(); });
   $('olShare').onclick = olRun(async () => {
     const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('online', '1'); u.searchParams.set('room', OL.roomId);if(new URLSearchParams(location.search).get('emulator')==='1')u.searchParams.set('emulator','1');
     const text = `來 BREAK 對練台跟我打一場！房號 ${OL.roomId}`;

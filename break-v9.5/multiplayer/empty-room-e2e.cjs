@@ -26,12 +26,8 @@ try{
  await leave(c);A.equal((await meta(a,id)).status,'finished');await leave(a);A.equal((await meta(a,id)).status,'closed');
  A(await c.evaluate(async rid=>(await BREAK_ONLINE.client.D.get(BREAK_ONLINE.client.ref('publicReplays/'+rid))).exists(),ended.replay));
  id=await pair(a,c);const voted=await finish(a,c);await a.evaluate(matchId=>BREAK_ONLINE.client.send({kind:'rematch',matchId}),voted.matchId);
- await leave(a);await leave(c);A.equal((await meta(a,id)).status,'finished');
- // A retained vote can still lead to a normal two-consent rematch.
- for(const p of [a,c])await p.evaluate(async id=>{const d=Object.values(BreakEngine.DECKS)[0];await BREAK_ONLINE.client.join(id,Object.entries(d.cards).flatMap(([k,n])=>Array(n).fill(k)));},id);
- await c.waitForFunction(()=>BREAK_ONLINE.current?.view.match.phase==='finished');
- await c.evaluate(matchId=>BREAK_ONLINE.client.send({kind:'rematch',matchId}),voted.matchId);
- await a.waitForFunction(old=>BREAK_ONLINE.client.meta?.status==='running'&&BREAK_ONLINE.current?.view.match.id!==old,voted.matchId);
- await Promise.all([leave(a),leave(c)]);A.equal((await meta(a,id)).status,'closed','stale votes must not preserve next match');
- A.deepEqual(errors,[]);console.log('Empty room UI: disconnect/reconnect retained, first departure retained, last guest/host closed, lobby removed, closed join rejected, replay kept, current vote retained, two-consent rematch and stale-vote cleanup passed');
+ await leave(a);A.equal((await meta(c,id)).status,'finished','a remaining player keeps the room open');
+ await leave(c);A.equal((await meta(a,id)).status,'closed','an empty room closes despite a rematch vote');
+ A.equal(await a.evaluate(async id=>(await BREAK_ONLINE.client.D.get(BREAK_ONLINE.client.ref('lobby/'+id))).exists(),id),false);
+ A.deepEqual(errors,[]);console.log('Empty room UI: disconnect/reconnect retained, first departure retained, last guest/host closed, lobby removed, closed join rejected, replay kept, last departure closes a voted room passed');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
