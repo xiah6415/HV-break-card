@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import {ref,set,get,update,remove} from 'firebase/database';
+import * as database from 'firebase/database';
+import {FirebaseRooms} from '../firebase-room-client.js';
 const env=await initializeTestEnvironment({projectId:'demo-break-multi',database:{host:'127.0.0.1',port:9000,rules:fs.readFileSync(new URL('../database.rules.json',import.meta.url),'utf8')}});
 const google={firebase:{sign_in_provider:'google.com'},email_verified:true};
 const moderator=env.authenticatedContext('moderator',google).database(),ordinary=env.authenticatedContext('ordinary',google).database(),unverified=env.authenticatedContext('unverified',{...google,email_verified:false}).database(),anonymous=env.authenticatedContext('anon',{firebase:{sign_in_provider:'anonymous'},email_verified:true}).database();
@@ -36,13 +38,20 @@ try{
  for(const [id,options]of [
   ['MODLIVE1',{presence:{host:{h1:{name:'host',at:1}}}}],
   ['MODLIVE2',{presence:{guest:{g1:{name:'guest',at:1}}}}],
-  ['MODVIEW1',{spectators:{viewer:{s1:{name:'viewer',at:1,accepted:true}}}}],
-  ['MODVOTE1',{votes:{host:'current'}}],
-  ['MODVOTE2',{votes:{guest:'current'}}]
+  ['MODVIEW1',{spectators:{viewer:{s1:{name:'viewer',at:1,accepted:true}}}}]
  ]){await seed(id,options);await no(close(moderator,id));}
+ for(const [id,votes] of [['MODVOTE1',{host:'current'}],['MODVOTE2',{host:'current',guest:'current'}]]){
+  await seed(id,{votes});await no(close(ordinary,id));
+  const client=new FirebaseRooms({D:database,db:moderator});
+  client.online=true;
+  client.roomModerator=true;
+  client.user={uid:'moderator',emailVerified:true,providerData:[{providerId:'google.com'}]};
+  await yes(client.closeEmptyRoom(id));
+  await yes(get(ref(moderator,'rooms/'+id+'/meta/status')).then(s=>{if(s.val()!=='closed')throw Error('Room remained open');}));
+ }
  await seed('MODSTALE',{votes:{host:'old'}});await yes(close(moderator,'MODSTALE'));
  await seed('MODREVOK');
  await env.withSecurityRulesDisabled(c=>remove(ref(c.database(),'roomModerators/moderator')));
  await no(get(ref(moderator,'rooms/MODREVOK/presence')));await no(close(moderator,'MODREVOK'));
- console.log('Room moderator rules: '+checks+' checks passed (verified Google allowlist, no self-grant, live players/viewers/rematch protected, no private data or game writes, revocation)');
+ console.log('Room moderator rules: '+checks+' checks passed (verified Google allowlist, no self-grant, live players/viewers protected, empty rooms with rematch closable, no private data or game writes, revocation)');
 }finally{await env.clearDatabase();await env.cleanup();}

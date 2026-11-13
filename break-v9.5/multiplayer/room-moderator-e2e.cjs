@@ -13,18 +13,17 @@ try{
  const next=p.waitForEvent('popup');await p.click('#olGoogle');const w=await next;await w.waitForLoadState('domcontentloaded');await w.getByRole('button',{name:/Add new account/}).click();await w.locator('#autogen-button').click();await w.fill('#email-input','room-mod-'+Date.now()+'@example.test');await w.fill('#display-name-input','Room Moderator');await w.click('#sign-in');await require('../test-decks.cjs').acceptAgreement(p);await p.waitForFunction(()=>BREAK_ONLINE.client?.user?.providerData?.some(x=>x.providerId==='google.com'));
  const uid=await p.evaluate(()=>BREAK_ONLINE.client.user.uid);A.equal(await p.evaluate(()=>BREAK_ONLINE.client.canManageEmptyRooms),false);
  await env.withSecurityRulesDisabled(c=>set(ref(c.database(),'roomModerators/'+uid),true));await p.waitForFunction(()=>BREAK_ONLINE.client.canManageEmptyRooms);
- await seed('MODEMPTY');await p.locator('[data-ol-close-empty="MODEMPTY"]').waitFor();
+ await seed('MODEMPTY',{votes:{guest:'current'}});await p.locator('[data-ol-close-empty="MODEMPTY"]').waitFor();
  for(const [width,height]of [[1440,1000],[390,844],[320,568]]){await p.setViewportSize({width,height});A(await p.isVisible('#olManagerHint'));A(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
  await p.click('[data-ol-close-empty="MODEMPTY"]');A(await p.isVisible('#confirmEmptyRoomClose'));await env.withSecurityRulesDisabled(async c=>A.equal((await get(ref(c.database(),'rooms/MODEMPTY/meta/status'))).val(),'finished'));
  await p.click('#confirmEmptyRoomClose');await p.locator('[data-ol-close-empty="MODEMPTY"]').waitFor({state:'detached'});
  await env.withSecurityRulesDisabled(async c=>{A.equal((await get(ref(c.database(),'rooms/MODEMPTY/meta/status'))).val(),'closed');A.equal((await get(ref(c.database(),'rooms/MODEMPTY/bundle/checkpointJSON'))).val(),'PRIVATE');A.equal((await get(ref(c.database(),'lobby/MODEMPTY'))).exists(),false);});
  for(const [id,options,message] of [
   ['MODBUSY1',{presence:{host:{h1:{name:'host',at:1}}}},/還有玩家或觀眾/],
-  ['MODWATCH',{spectators:{watch:{s1:{name:'watch',at:1,accepted:true}}}},/還有玩家或觀眾/],
-  ['MODVOTES',{votes:{guest:'current'}},/確認再來一局/]
+  ['MODWATCH',{spectators:{watch:{s1:{name:'watch',at:1,accepted:true}}}},/還有玩家或觀眾/]
  ]){await seed(id,options);await p.click('[data-ol-close-empty="'+id+'"]');await p.click('#confirmEmptyRoomClose');await p.waitForFunction(()=>!!document.getElementById('emptyRoomCloseError')?.textContent);A.match(await p.textContent('#emptyRoomCloseError'),message);await p.locator('#sheet [data-close]').last().evaluate(e=>e.click());}
  const denied=await p.evaluate(async()=>{const c=BREAK_ONLINE.client;try{await c.D.get(c.ref('rooms/MODEMPTY/bundle/checkpointJSON'));return false;}catch{return true;}});A(denied);
  await env.withSecurityRulesDisabled(c=>remove(ref(c.database(),'roomModerators/'+uid)));await p.waitForFunction(()=>!BREAK_ONLINE.client.canManageEmptyRooms);A.equal(await p.locator('[data-ol-close-empty]').count(),0);
  await p.click('#olLogout');await p.waitForFunction(()=>!BREAK_ONLINE.client.user);A.equal(await p.locator('[data-ol-close-empty]').count(),0);A.deepEqual(errors,[]);
- console.log('Room moderator UI: verified Google allowlist live grant/revoke, no deck required, three widths, confirmation, empty close, players/viewers/rematch rejected, private checkpoint denied, logout clears');
+ console.log('Room moderator UI: verified Google allowlist live grant/revoke, no deck required, three widths, confirmation, empty close, players/viewers rejected, voted empty room closed, private checkpoint denied, logout clears');
 }finally{await b.close();await env.clearDatabase();await env.cleanup();}})().catch(e=>{console.error(e);process.exitCode=1;});

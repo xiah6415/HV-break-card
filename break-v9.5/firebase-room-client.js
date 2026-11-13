@@ -147,12 +147,10 @@ export class FirebaseRooms{
  async closeEmptyRoom(id){
   if(!this.canManageEmptyRooms||!this.online)throw Error('請以空房管理員Google帳號登入');
   id=String(id||'').toUpperCase();if(!/^[A-Z0-9]{8}$/.test(id))throw Error('房號為8碼英數字');
-  const root='rooms/'+id+'/',[m,p,s,match]=await Promise.all(['meta','presence','spectators','bundle/matchId'].map(path=>this.D.get(this.ref(root+path))));
+  const root='rooms/'+id+'/',[m,p,s]=await Promise.all(['meta','presence','spectators'].map(path=>this.D.get(this.ref(root+path))));
   const meta=m.val();if(!meta)throw Error('房間已不存在');
   const count=rows=>Object.values(rows||{}).some(conns=>Object.keys(conns||{}).length);
   if(count(p.val())||count(s.val()))throw Error('房內還有玩家或觀眾，不能關閉');
-  const matchId=match.val()||'room-'+id;
-  if([meta.p0,meta.p1].some(uid=>uid&&uid!=='AI'&&meta.rematch?.[uid]===matchId))throw Error('玩家已確認再來一局，房間會保留');
   try{await this.D.update(this.ref(root+'meta'),{status:'closed',emptyClosed:true});}
   catch(e){if(/permission.denied/i.test(String(e.code||e.message)))throw Error('權限或房間狀態已改變，未關閉房間，請重新確認');throw e;}
   await this.D.remove(this.ref('lobby/'+id));return id;
