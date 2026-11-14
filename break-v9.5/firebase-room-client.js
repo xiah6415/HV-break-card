@@ -16,8 +16,23 @@ export class FirebaseRooms{
  get canManageEmptyRooms(){return !!(this.roomModerator&&this.user?.emailVerified&&!this.user.isAnonymous&&this.user.providerData?.some(p=>p.providerId==='google.com'));}
  async login(user,name){await this.leave();this.roomModerator=false;this.user=user;this.cb.moderator?.(false);this.name=(name||user.displayName||'匿名玩家').trim().slice(0,40)||'玩家';
   const uid=user.uid;this.stops.push(this.D.onValue(this.ref('roomModerators/'+uid),s=>{if(this.user?.uid!==uid)return;this.roomModerator=s.val()===true;this.cb.moderator?.(this.canManageEmptyRooms);},()=>{this.roomModerator=false;this.cb.moderator?.(false);}));
-  this.stops.push(this.D.onValue(this.ref('.info/connected'),snap=>{this.online=snap.val()===true;this.cb.connection?.(this.online);if(this.online)this._connected().catch(e=>this.error(e));else{this.generation++;this.core=null;}}));
-  this.stops.push(this.D.onValue(this.ref('lobby'),s=>this.cb.lobby?.(s.val()||{}),e=>this.error(e)),this.D.onValue(this.ref('presence'),s=>this.cb.presence?.(s.val()||{}),e=>this.error(e)));
+  this.stops.push(this.D.onValue(this.ref('.info/connected'),snap=>{this.online=snap.val()===true;this.cb.connection?.(this.online);if(this.online)this._sweepDisconnectedRooms();if(this.online)this._connected().catch(e=>this.error(e));else{this.generation++;this.core=null;}}));
+  this.stops.push(this.D.onValue(this.ref('lobby'),s=>{this.lobbyRooms=s.val()||{};this.cb.lobby?.(this.lobbyRooms);this._sweepDisconnectedRooms();},e=>this.error(e)),this.D.onValue(this.ref('presence'),s=>{this.lobbyPresence=s.val()||{};this.cb.presence?.(this.lobbyPresence);this._sweepDisconnectedRooms();},e=>this.error(e)));
+ }
+ _sweepDisconnectedRooms(){
+  if(!this.online||!this.lobbyRooms||!this.lobbyPresence)return;
+  const pending=this.disconnectClosures??=new Set();
+  for(const room of Object.values(this.lobbyRooms)){
+   const {room:id,p0,p1,owner}=room;
+   if(!id||!owner||this.lobbyPresence[owner]||this.lobbyPresence[p0]||
+      (p1&&p1!=='AI'&&this.lobbyPresence[p1])||id===this.room||pending.has(id))continue;
+   const meta='rooms/'+id+'/meta/';
+   pending.add(id);
+   this.D.update(this.ref(),{[meta+'status']:'closed',[meta+'emptyClosed']:true,
+    [meta+'disconnectedClosed']:true,['lobby/'+id]:null})
+    .catch(e=>{if(!/permission.denied/i.test(String(e.code||e.message)))this.error(e);})
+    .finally(()=>pending.delete(id));
+  }
  }
  async updateName(name){
   name=String(name||'').trim().slice(0,20);if(!name||!this.user||!this.online)return;
@@ -36,9 +51,7 @@ export class FirebaseRooms{
   (this.roomConnections??=new Map()).set(key,{id,ref:r});
   await this.D.onDisconnect(r).remove();
   if(this.room!==id||this.connection!==conn||this.spectating!==watch)return;
-  const presence={name:this.name,at:this.D.serverTimestamp()};
-  if(watch){await this.D.set(r,{...presence,accepted:true});return;}
-  await this.D.update(this.ref('rooms/'+id),{[key.slice(id.length+1)]:presence,emptySince:null});
+  await this.D.set(r,{name:this.name,at:this.D.serverTimestamp(),...(watch?{accepted:true}:{})});
  }
  async create({title,deck,aiDeck=null,mode='strict'}){
   if(!this.online)throw Error('請先連線登入');await this.leave();const uid=this.user.uid;
@@ -176,6 +189,6 @@ export class FirebaseRooms{
   await Promise.all(refs.map(r=>this.D.remove(r).catch(()=>{})));for(const [key]of own)this.roomConnections.delete(key);
   if(!watch)await this._closeEmptyRoom(id);
  }this.cb.room?.(null);}
- async logout(){await this.leave();if(this.user&&this.connection)await this.D.remove(this.ref('presence/'+this.user.uid+'/'+this.connection)).catch(()=>{});for(const stop of this.stops)stop();this.stops=[];this.online=false;this.user=null;this.roomModerator=false;this.cb.moderator?.(false);}
+ async logout(){await this.leave();if(this.user&&this.connection)await this.D.remove(this.ref('presence/'+this.user.uid+'/'+this.connection)).catch(()=>{});for(const stop of this.stops)stop();this.stops=[];this.online=false;this.user=null;this.lobbyRooms=null;this.lobbyPresence=null;this.roomModerator=false;this.cb.moderator?.(false);}
  error(e){this.cb.error?.(e);}
 }

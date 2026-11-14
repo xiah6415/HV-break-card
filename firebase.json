@@ -1,5 +1,4 @@
 {
-  "functions": {"source": "break-v9.5/multiplayer/functions"},
   "database": {
     "rules": "break-v9.5/database.rules.json"
   },
