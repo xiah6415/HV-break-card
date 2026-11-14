@@ -36,7 +36,9 @@ export class FirebaseRooms{
   (this.roomConnections??=new Map()).set(key,{id,ref:r});
   await this.D.onDisconnect(r).remove();
   if(this.room!==id||this.connection!==conn||this.spectating!==watch)return;
-  await this.D.set(r,{name:this.name,at:this.D.serverTimestamp(),...(watch?{accepted:true}:{})});
+  const presence={name:this.name,at:this.D.serverTimestamp()};
+  if(watch){await this.D.set(r,{...presence,accepted:true});return;}
+  await this.D.update(this.ref('rooms/'+id),{[key.slice(id.length+1)]:presence,emptySince:null});
  }
  async create({title,deck,aiDeck=null,mode='strict'}){
   if(!this.online)throw Error('請先連線登入');await this.leave();const uid=this.user.uid;

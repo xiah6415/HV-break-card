@@ -133,11 +133,14 @@
             ".validate": false
           }
         },
+        "emptySince": {
+          ".write": "auth != null && !newData.exists() && (auth.uid == data.parent().child('meta/p0').val() || auth.uid == data.parent().child('meta/p1').val()) && newData.parent().child('presence').child(auth.uid).exists()"
+        },
         "presence": {
           ".read": "((auth != null && (auth.uid == root.child('rooms').child($room).child('meta').child('p0').val() || auth.uid == root.child('rooms').child($room).child('meta').child('p1').val())) || (auth != null && !(auth.uid == root.child('rooms').child($room).child('meta/p0').val() || auth.uid == root.child('rooms').child($room).child('meta/p1').val()) && root.child('rooms').child($room).child('spectators').child(auth.uid).exists() && (root.child('rooms').child($room).child('meta/status').val() == 'running' || root.child('rooms').child($room).child('meta/status').val() == 'finished'))) || (auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && root.child('roomModerators').child(auth.uid).val() == true)",
           "$uid": {
             "$connection": {
-              ".write": "auth != null && (auth.uid == root.child('rooms').child($room).child('meta').child('p0').val() || auth.uid == root.child('rooms').child($room).child('meta').child('p1').val()) && auth.uid == $uid && (!newData.exists() || root.child('rooms').child($room).child('meta/status').val() != 'closed')",
+              ".write": "auth != null && (auth.uid == root.child('rooms').child($room).child('meta').child('p0').val() || auth.uid == root.child('rooms').child($room).child('meta').child('p1').val()) && auth.uid == $uid && (!newData.exists() || (root.child('rooms').child($room).child('meta/status').val() != 'closed' && (data.exists() || !newData.parent().parent().parent().child('emptySince').exists())))",
               ".validate": "newData.hasChildren(['name','at'])",
               "name": {
                 ".validate": "newData.isString() && newData.val().length <= 40"
