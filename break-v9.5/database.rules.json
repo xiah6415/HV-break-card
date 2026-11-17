@@ -20,6 +20,46 @@
         }
       }
     },
+    "lobbyChat": {
+      ".read": "auth != null && query.orderByChild == 'at' && query.limitToLast != null && query.limitToLast <= 50",
+      ".indexOn": [
+        "at"
+      ],
+      "$id": {
+        ".write": "auth != null && !data.exists() && newData.exists() && newData.child('uid').val() == auth.uid && newData.parent().parent().child('lobbyChatRate').child(auth.uid).child('id').val() == $id && newData.parent().parent().child('lobbyChatRate').child(auth.uid).child('at').val() == now",
+        ".validate": "newData.hasChildren(['uid','name','text','at'])",
+        "uid": {
+          ".validate": "newData.val() == auth.uid"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+        },
+        "text": {
+          ".validate": "newData.isString() && newData.val().length <= 240 && newData.val().matches(/.*[^ ].*/)"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() == now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "lobbyChatRate": {
+      "$uid": {
+        ".write": "auth != null && auth.uid == $uid && newData.exists() && (!data.exists() || now - data.child('at').val() >= 2000)",
+        ".validate": "newData.hasChildren(['id','at']) && newData.parent().parent().child('lobbyChat').child(newData.child('id').val()).child('uid').val() == auth.uid && newData.parent().parent().child('lobbyChat').child(newData.child('id').val()).child('at').val() == now",
+        "id": {
+          ".validate": "newData.isString() && newData.val().matches(/^[-_A-Za-z0-9]{20}$/)"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() == now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "lobby": {
       ".read": "auth != null",
       ".indexOn": [

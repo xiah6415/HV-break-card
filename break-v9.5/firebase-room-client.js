@@ -17,7 +17,20 @@ export class FirebaseRooms{
  async login(user,name){await this.leave();this.roomModerator=false;this.user=user;this.cb.moderator?.(false);this.name=(name||user.displayName||'匿名玩家').trim().slice(0,40)||'玩家';
   const uid=user.uid;this.stops.push(this.D.onValue(this.ref('roomModerators/'+uid),s=>{if(this.user?.uid!==uid)return;this.roomModerator=s.val()===true;this.cb.moderator?.(this.canManageEmptyRooms);},()=>{this.roomModerator=false;this.cb.moderator?.(false);}));
   this.stops.push(this.D.onValue(this.ref('.info/connected'),snap=>{this.online=snap.val()===true;this.cb.connection?.(this.online);if(this.online)this._sweepDisconnectedRooms();if(this.online)this._connected().catch(e=>this.error(e));else{this.generation++;this.core=null;}}));
+  const chat=this.D.query(this.ref('lobbyChat'),this.D.orderByChild('at'),this.D.limitToLast(50));
+  this.stops.push(this.D.onValue(chat,s=>{const rows=[];s.forEach(child=>{rows.push(child.val());});this.cb.chat?.(rows);},e=>this.cb.chatError?.(e)));
   this.stops.push(this.D.onValue(this.ref('lobby'),s=>{this.lobbyRooms=s.val()||{};this.cb.lobby?.(this.lobbyRooms);this._sweepDisconnectedRooms();},e=>this.error(e)),this.D.onValue(this.ref('presence'),s=>{this.lobbyPresence=s.val()||{};this.cb.presence?.(this.lobbyPresence);this._sweepDisconnectedRooms();},e=>this.error(e)));
+ }
+ async sendLobbyChat(text){
+  text=String(text).trim();
+  if(!this.online||!this.user)throw Error('請先連線登入');
+  if(!text||text.length>240)throw Error('請輸入 1 至 240 字');
+  const id=this.D.push(this.ref('lobbyChat')).key;
+  const at=this.D.serverTimestamp(),uid=this.user.uid;
+  await this.D.update(this.ref(),{
+   ['lobbyChat/'+id]:{uid,name:this.name,text,at},
+   ['lobbyChatRate/'+uid]:{id,at},
+  });
  }
  _sweepDisconnectedRooms(){
   if(!this.online||!this.lobbyRooms||!this.lobbyPresence)return;
@@ -189,6 +202,6 @@ export class FirebaseRooms{
   await Promise.all(refs.map(r=>this.D.remove(r).catch(()=>{})));for(const [key]of own)this.roomConnections.delete(key);
   if(!watch)await this._closeEmptyRoom(id);
  }this.cb.room?.(null);}
- async logout(){await this.leave();if(this.user&&this.connection)await this.D.remove(this.ref('presence/'+this.user.uid+'/'+this.connection)).catch(()=>{});for(const stop of this.stops)stop();this.stops=[];this.online=false;this.user=null;this.lobbyRooms=null;this.lobbyPresence=null;this.roomModerator=false;this.cb.moderator?.(false);}
+ async logout(){await this.leave();if(this.user&&this.connection)await this.D.remove(this.ref('presence/'+this.user.uid+'/'+this.connection)).catch(()=>{});for(const stop of this.stops)stop();this.stops=[];this.online=false;this.user=null;this.lobbyRooms=null;this.lobbyPresence=null;this.roomModerator=false;this.cb.moderator?.(false);this.cb.chat?.([]);}
  error(e){this.cb.error?.(e);}
 }

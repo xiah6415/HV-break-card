@@ -869,6 +869,10 @@ body.playing .hand.fan .hc.sel .ci{box-shadow:0 0 0 2px var(--teal),0 0 12px col
 @media(max-height:499px){body.playing .dock,body.playing .dock[data-mode="modal"],body.playing .dock:not([data-mode="modal"]){max-height:58vh;bottom:calc(var(--handh) + 40px)}body.playing .dock .hc-content,body.playing .dock[data-mode="modal"] .hc-content,body.playing .dock:not([data-mode="modal"]) .hc-content{max-height:26vh}}
 
 /* 11/05：設定收納、低權重失分與依區域高度顯示卡片。 */
+.setup-side{display:grid;gap:14px;align-self:start;min-width:0}
+.lobby-chat{min-width:0}.lobby-chat h3{margin:0}.chat-log{margin:10px 0;max-height:280px;overflow:auto;overscroll-behavior:contain}
+.chat-message{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.chat-message header{display:flex;justify-content:space-between;gap:8px;font-size:12px}.chat-message time{flex-shrink:0}.chat-message p{margin:4px 0 0;white-space:pre-wrap}
+.chat-form{display:flex;gap:8px;align-items:center}.chat-form input{flex:1;min-width:0}.chat-form .btn{flex-shrink:0}
 .advanced-settings{display:block;align-self:start}.advanced-settings>summary{font-weight:700;cursor:pointer;font-size:15px}.advanced-content{display:grid;gap:12px;padding-top:14px}.advanced-content h3{margin:4px 0}
 .setup-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:12px 0}.setup-actions .btn{min-width:180px}.setup-actions .sub{margin:0}
 #rallyActions [data-hc-act="loss"]{border-color:var(--line);color:var(--muted);background:transparent;box-shadow:none;font-weight:500}
@@ -997,6 +1001,7 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
         <button class="btn outline wide" type="button" id="olCancel">離開房間</button>
       </div>
     </div>
+    <div class="setup-side">
     <details class="panel advanced-settings" id="advancedSettings"><summary>進階設定</summary><div class="advanced-content">
       <label class="field" for="speed">AI 出牌速度
         <select id="speed"><option value="200">快</option><option value="550" selected>正常</option><option value="1000">慢</option></select>
@@ -1014,6 +1019,16 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
         <select id="turnPromptStyle"><option value="auto" selected>顯示 1 秒後繼續</option><option value="manual">點擊後繼續</option></select>
       </label>
     </div></details>
+    <section class="panel online-only lobby-chat" aria-labelledby="lobbyChatTitle">
+      <h3 id="lobbyChatTitle">公開聊天室</h3>
+      <div id="lobbyChatLog" class="chat-log" role="log" aria-label="聊天室訊息" tabindex="0"></div>
+      <form id="lobbyChatForm" class="chat-form">
+        <input id="lobbyChatText" aria-label="公開聊天訊息" placeholder="想找人對打？" maxlength="240" required disabled>
+        <button id="lobbyChatSend" class="btn" type="submit" disabled>送出</button>
+      </form>
+      <p id="lobbyChatStatus" class="sub" role="status">登入後即可聊天</p>
+    </section>
+    </div>
     <div class="setup-actions solo-only" id="setupActions"><span id="startHint" class="sub">請先選擇牌組</span><button class="btn" id="startBtn" type="button" disabled>開始對戰</button></div>
     <footer class="sub" id="usageFooter" style="grid-column:1/-1;text-align:center;padding:12px 8px;line-height:1.7">本系統僅供牌友交流與研究使用，非商業用途。<br>喜歡這款遊戲，也歡迎至店家支持實體卡牌。<br><button class="chip" id="footerAgreement" type="button">玩家使用與資料聲明</button></footer>
   </section>
@@ -2112,7 +2127,35 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
   $('modeSolo').onclick = () => setMode('solo'); $('modeOnline').onclick = () => setMode('online');
   function olDeck() { const key = $('myDeck').value;if(!MY_DECKS.includes(key)||!usableDeck(key))throw Error('請先組牌或匯入並選擇牌組');const cards = Object.entries(DECKS[key].cards).flatMap(([c, n]) => Array(n).fill(c)); new BreakMatchPilot.Match({ decks: [cards, cards], mode: 'strict' }); return { key, cards }; }
   function olNameOf(uid) { if (uid === 'AI') return '策略 AI'; const conns = OL.presence[uid]; const first = conns && Object.values(conns)[0]; return cleanName(profileOf(uid)?.name || OL.meta?.names?.[uid] || (uid===OL.meta?.p0?OL.meta?.p0Name:OL.meta?.p1Name) || first?.name) || '對手'; }
+  const chatTime=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  function renderLobbyChat(rows){
+    const log=$('lobbyChatLog'),atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<32;
+    log.replaceChildren(...rows.map(row=>{
+      const article=document.createElement('article'),head=document.createElement('header'),name=document.createElement('strong'),time=document.createElement('time'),message=document.createElement('p');
+      article.className='chat-message';name.textContent=row.name;
+      time.dateTime=new Date(row.at).toISOString();time.textContent=chatTime.format(row.at);time.title='台灣時間';
+      message.textContent=row.text;head.append(name,time);article.append(head,message);return article;
+    }));
+    if(!rows.length){const empty=document.createElement('p');empty.className='sub';empty.textContent='目前沒有訊息';log.append(empty);}
+    if(atEnd)log.scrollTop=log.scrollHeight;
+  }
+  let chatSending=false,chatFeedback='';
+  function lobbyChatState(){
+    const c=OL.client,ready=!!(c?.user&&c.online);
+    $('lobbyChatText').disabled=!ready;$('lobbyChatSend').disabled=!ready||chatSending;
+    $('lobbyChatStatus').textContent=!c?.user?'登入後即可聊天':!ready?'正在連線…':chatFeedback;
+  }
+  $('lobbyChatForm').onsubmit=async event=>{
+    event.preventDefault();
+    const c=OL.client,input=$('lobbyChatText'),text=input.value.trim();
+    if(!c?.online||!text||chatSending)return;
+    chatSending=true;chatFeedback='';lobbyChatState();
+    try{await c.sendLobbyChat(text);if(input.value.trim()===text)input.value='';}
+    catch(e){chatFeedback=e.code==='PERMISSION_DENIED'?'送出失敗，請稍候再試':'訊息送出失敗，請重試';}
+    finally{chatSending=false;lobbyChatState();}
+  };
   function olView() {
+    lobbyChatState();
     const c = OL.client, signedIn = !!c?.user, inRoom = !!OL.roomId, waiting = inRoom && OL.meta?.status === 'waiting';
     $('olLogin').hidden = signedIn; $('olLobby').hidden = !signedIn || inRoom; $('olWait').hidden = !waiting;
     if (signedIn) { $('olWho').textContent = cleanName(c.name) + (c.user.isAnonymous ? '' : '・Google'); $('olLink').hidden = !c.user.isAnonymous; $('olDot').classList.toggle('on', !!c.online); }
@@ -2203,6 +2246,8 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
         archive:info=>{archiveMessage=info.ok?'此場匿名資料回放已公開':'回放上傳失敗，本機文字紀錄仍保留。'+info.message;},
         error: e => olToast(olFriendly(e)),
         connection: () => {deckSync.setOnline(!!OL.client?.online);olView();syncSharing();backupCurrentRecord();syncProfileName().catch(e=>{accountMessage=olFriendly(e);accountRender();});},
+        chat: rows => {if(!OL.client?.user){$('lobbyChatText').value='';chatFeedback='';}renderLobbyChat(rows);lobbyChatState();},
+        chatError: () => {chatFeedback='聊天室暫時無法讀取';lobbyChatState();},
         lobby: v => { OL.rooms = v || {}; olLobby(); },
         moderator: () => olLobby(),
         presence: v => { OL.presence = v || {}; olLobby(); if (OL.inGame && OL.meta) { const me = c.user?.uid, other = OL.meta.p0 === me ? OL.meta.p1 : OL.meta.p0; oppName = olNameOf(c.spectating?OL.meta.p1:other); } },
