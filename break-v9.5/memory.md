@@ -1997,3 +1997,4 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 進度：firebase-room-client.js 已改為 bundle 單次 get 與 multi-path update；新增 multiplayer/bundle-sync-rules.test.mjs。語法檢查通過。本機無 Java，規則測試、多人回歸與每步流量實測尚未執行，不可部署。未提交。
 - 結果：第一階段完成於本機，未提交、未部署。模擬器以相同 80 步實測 WebSocket，雙方合計下載由每步 541.2KB 降為 24.5KB（-95.5%）；房主 529.5KB→12.6KB，對手約 11.8KB 不變；另一輪舊版僅 48 步，379.9KB→23.8KB。房主上傳仍約 260KB／步。規則與資料格式未改。
 - 驗證：OpenJDK 27 已用 Homebrew 安裝，僅供本機模擬器。規則測試 11 組通過（含新增 bundle-sync 19 項；research-retention 單獨重跑通過，與其他測試連跑時受共用資料影響失敗）；replay-rules 缺 /tmp/break-replay.json 未執行，該測試不載入本次改動的客戶端。瀏覽器 rematch（含接手）、spectator、room-delete 通過。online-e2e、surrender-e2e 在原版與新版同位置失敗；empty-room-e2e 兩版都失敗，原版在第 17 行、新版在第 18 行文案比對。三者未修。
+- 部署（2026-11-23）：依使用者指示，f26885f 已發布 Firebase Hosting，未部署資料庫規則。web.app／firebaseapp.com 的 firebase-room-client.js 與本機 SHA256 一致，首頁 HTTP200；index、pilot-runtime、online 一致。正式頁載入新版客戶端，_save 使用 update、_activate 使用單次 get，無 console error。未在正式站開房，真人多人對局與正式流量下降待下一場對局後確認。提交在分支 fix/multiplayer-sync-traffic，未合併 master、未推送。
