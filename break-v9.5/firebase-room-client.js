@@ -100,7 +100,8 @@ export class FirebaseRooms{
  _stopAuthority(){clearTimeout(this.undoTimer);this.undoTimer=null;for(const stop of this.authorityStops||[])stop();this.authorityStops=[];this.commands={};}
  async _activate(){
   this._stopAuthority();const gen=++this.generation,id=this.room,term=this.lease.term,conn=this.connection;this.active={gen,id,term,conn};
-  const raw=await new Promise((resolve,reject)=>{let first=true;const stop=this.D.onValue(this.ref('rooms/'+id+'/bundle'),snap=>{if(first){first=false;resolve(snap.val());}},error=>{if(first)reject(error);});this.authorityStops.push(stop);});if(!this._current(gen))return;
+  // Read the full bundle once: a live listener here re-downloads the whole checkpoint and log on every step.
+  const raw=(await this.D.get(this.ref('rooms/'+id+'/bundle'))).val();if(!this._current(gen))return;
   this.rev=raw?.revision??-1;this.log=raw?.logJSON?JSON.parse(raw.logJSON):{};
   if(raw){const cp=JSON.parse(raw.checkpointJSON);this.core=new BreakMatchPilot.RoomAuthority({players:cp.players,checkpoint:cp,log:this.log});await this._save(gen);}
   this.authorityStops.push(this.D.onValue(this.ref('rooms/'+id+'/settings'),s=>{this.settings=s.val()||{};this._schedule();},e=>this.error(e)),this.D.onValue(this.ref('rooms/'+id+'/commands'),s=>{this.commands=s.val()||{};this._schedule();},e=>this.error(e)));
@@ -147,7 +148,8 @@ export class FirebaseRooms{
   await this.D.set(this.ref('rooms/'+this.room+'/meta/status'),'running');await this._publishLobby();this._schedule();
  }
  async _save(gen){if(!this._current(gen))throw Error('權威端已更換');const previous=this.rev,next=previous+1,bundle=this.core.bundle(this.lease.term,next,this.connection);
-  try{const result=await this.D.runTransaction(this.ref('rooms/'+this.room+'/bundle'),old=>((old?.revision??-1)===previous?bundle:undefined),{applyLocally:false});if(!result.committed)throw Error('快照版本已更新，重新同步中');if(this._current(gen)){this.rev=next;this.recoveries=0;}}
+  // Atomic update without reading the bundle back. Database rules reject any revision that is not current+1.
+  try{await this.D.update(this.ref('rooms/'+this.room+'/bundle'),bundle);if(this._current(gen)){this.rev=next;this.recoveries=0;}}
   catch(e){if(this.active?.gen===gen){this.core=null;this.active=null;this.generation++;this._stopAuthority();this.recoveries=(this.recoveries||0)+1;if(this.online&&this.recoveries<=3)setTimeout(()=>this._inspectLease().catch(x=>this.error(x)),200);}throw e;}
 
  }
