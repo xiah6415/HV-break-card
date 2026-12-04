@@ -3,3 +3,5 @@ __pycache__/
 node_modules/
 *-debug.log
 .firebase/
+break-v9.5/.venv/
+break-v9.5/local-ai-runs/
