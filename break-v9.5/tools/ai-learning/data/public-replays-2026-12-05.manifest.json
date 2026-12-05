@@ -1,0 +1,16 @@
+{
+  "capturedAt": 1796459719917,
+  "indexed": 869,
+  "records": 869,
+  "withdrawnDuringCapture": 0,
+  "sources": {
+    "solo-ai-research": 795,
+    "multiplayer": 74
+  },
+  "earliest": 1793958065158,
+  "latest": 1796428468115,
+  "jsonBytes": 62597409,
+  "gzipBytes": 4180457,
+  "sha256": "c4ad873553977698483a04f4f4cd12c2e600a74d9e30bf1b30e7bed1caf6d3ff",
+  "strictModeRecords": 728
+}

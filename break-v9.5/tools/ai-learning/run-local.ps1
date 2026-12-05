@@ -1,6 +1,7 @@
 param(
   [string]$Run = 'local-ai-runs\first-run',
   [string]$Decks = '',
+  [string]$PublicReplays = '',
   [int]$Games = 200,
   [int]$Workers = 4,
   [ValidateSet('normal','hard')][string]$Level = 'hard',
@@ -16,6 +17,8 @@ if ($Games -lt 2 -or $Games % 2 -ne 0) { throw 'Games 必須是至少 2 的偶�
 $runDir = if ([IO.Path]::IsPathRooted($Run)) { $Run } else { Join-Path $project $Run }
 $deckFile = if ($Decks) { if ([IO.Path]::IsPathRooted($Decks)) { $Decks } else { Join-Path $project $Decks } } else { Join-Path $PSScriptRoot 'public-deck-pool.json' }
 if (-not (Test-Path $deckFile)) { throw "找不到牌組檔：$deckFile" }
+$publicFile = if ($PublicReplays) { if ([IO.Path]::IsPathRooted($PublicReplays)) { $PublicReplays } else { Join-Path $project $PublicReplays } } else { '' }
+if ($publicFile -and -not (Test-Path $publicFile)) { throw "找不到公開回放快照：$publicFile" }
 
 function Step([string]$Name, [scriptblock]$Command) {
   Write-Host "`n=== $Name ==="
@@ -29,7 +32,7 @@ try {
     New-Item -ItemType Directory -Force -Path (Join-Path $runDir $folder) | Out-Null
   }
   Step '產生／續跑離線對局' { node tools/ai-learning/self-play.cjs --out $runDir --decks $deckFile --games $Games --workers $Workers --level $Level --seed $Seed }
-  Step '擷取局面與勝負標籤' { node tools/ai-learning/export.cjs (Join-Path $runDir 'data/games') (Join-Path $runDir 'training') }
+  Step '擷取局面與勝負標籤' { node tools/ai-learning/export.cjs (Join-Path $runDir 'data/games') (Join-Path $runDir 'training') $publicFile }
   if ($DataOnly) { Write-Host '資料格式驗證完成；-DataOnly 略過模型訓練與採用測試。'; return }
   $fingerprint = & node -p "require('./rules/runtime-data.json').fingerprint"
   if ($LASTEXITCODE -ne 0) { throw '讀取規則版本失敗。' }

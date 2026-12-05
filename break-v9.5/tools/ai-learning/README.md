@@ -36,6 +36,40 @@ PyTorch 安裝含 CUDA 後可加 `-Device cuda`，但 GPU 不會加速 Node.js �
 同卡表去重；至少 4 副。請只放入你有權使用的公開或已同意牌組，不要把私人
 對局或含帳號的原始資料加進 Git。`local-ai-runs/` 和 `.venv/` 已由 Git 忽略。
 
+### 線上公開對局參考資料
+
+`data/public-replays-2026-12-05.json.gz` 是 2026-12-05 16:35（台灣時間）擷取的
+線上匿名回放快照，共 **869 場**：單人對 AI 795 場、多人 74 場。資料期間為
+2026-11-06 至 2026-12-05；其中 728 場為嚴格模式，才符合目前模型的匯出條件。
+`data/public-replays-2026-12-05.manifest.json` 記載筆數、時間、壓縮檔 SHA256。
+快照只包含當時仍存在於公開索引的完整匿名回放，不含私人對局、帳號、房間對照、
+玩家姓名或聊天室。玩家之後撤回研究分享，線上資料會移除；Git 快照不會自動同步，
+再次散布前應重新檢查撤回狀態並製作新版快照。
+
+Windows 本地自動對打可將這份資料當作**額外訓練來源**：
+
+```powershell
+.\tools\ai-learning\run-local.ps1 -Run local-ai-runs\trial-001 -Games 200 -Workers 4 -Level hard -PublicReplays tools\ai-learning\data\public-replays-2026-12-05.json.gz
+```
+
+未指定 `-PublicReplays` 時維持純離線自動對打。快照也可單獨匯出：
+
+```powershell
+node tools/ai-learning/export.cjs tools/ai-learning/data/public-replays-2026-12-05.json.gz local-ai-runs/public-reference/training
+```
+
+公開對局的分組仍依雙方牌組配對決定；離線對打與公開對局若使用同一配對，也會落在
+同一分組，以免同配對的資料同時進入訓練與測試。若只想把公開對局當外部參考，請
+單獨匯出、分析，勿在同一次訓練中指定 `-PublicReplays`。
+
+需要更新快照時，在有網路的環境執行下列唯讀指令，使用新日期作檔名；腳本會
+逐頁讀取公開索引、逐場確認匿名回放仍存在並產生新的 manifest。更新 Git 前
+應檢查筆數、壓縮檔雜湊與公開資料範圍。
+
+```powershell
+node tools/ai-learning/snapshot-public-replays.cjs tools/ai-learning/data/public-replays-YYYY-MM-DD.json.gz
+```
+
 一輪依序：固定現行 AI 原始碼及已啟用模型 → 同種子雙方換邊自動對打 →
 從完成對局建立獨立訓練／驗證／測試集 → PyTorch 訓練 → 資訊隔離、合法動作、
 Python／JavaScript 推論一致檢查 → 8 組保留牌組雙方換邊共 16 場對打 →
