@@ -10,6 +10,7 @@ const AI = require('../../match-ai');
 const T = require('../../deck-tools');
 const E = require('../../engine');
 const Replay = require('../../rules/replay');
+const Intent = require('./deck-intent.cjs');
 
 function args(argv) {
   const a = {};
@@ -64,6 +65,7 @@ function writeAtomic(file,content) {const temp=file+'.tmp';fs.writeFileSync(temp
 function play(pool,pair,seat,seed,level,number) {
   const [left,right] = pair.map(i => pool[i]);
   const decks = seat === 0 ? [left.cards,right.cards] : [right.cards,left.cards];
+  const intent = Intent.preflight(decks); // Frozen before play; never supplied to AI.answer.
   const match = new Match({id:'local-self-play-'+number,seed,decks,mode:'strict',openingCoin:true});
   let steps = 0;
   for (; steps < 1500; steps++) {
@@ -76,14 +78,15 @@ function play(pool,pair,seat,seed,level,number) {
   if (match._m.phase !== 'finished') throw Error('Game stalled at step '+steps);
   const id = crypto.createHash('sha256').update(JSON.stringify({pair,seat,seed,number})).digest('hex').slice(0,32);
   const record = Replay.build({seed,decks,mode:'strict',openingCoin:true},match,{id});
-  return {id,source:'local-selfplay',record,meta:{pair:pair.map(i=>pool[i].id),seat,seed,steps,winner:match._m.winner}};
+  return {id,source:'local-selfplay',record,meta:{pair:pair.map(i=>pool[i].id),seat,seed,steps,winner:match._m.winner,intent}};
 }
 async function main() {
   const config = args(process.argv.slice(2)),pool = deckPool(config.decks),data = path.join(config.out,'data'),gamesDir = path.join(data,'games');
   fs.mkdirSync(gamesDir,{recursive:true});
   const baseline = frozenBaseline(),baselineSha = crypto.createHash('sha256').update(baseline).digest('hex');
   const rulesFingerprint = require('../../rules/runtime-data.json').fingerprint;
-  const plan = {format:'break.local-selfplay.v1',seed:config.seed,level:config.level,pool,rulesFingerprint,baselineSha};
+  const intentSha=crypto.createHash('sha256').update(['deck-intent.cjs','../../deck-recognition.js','../../deck-recognition-data.json'].map(file=>fs.readFileSync(path.resolve(__dirname,file))).join('\n')).digest('hex');
+  const plan = {format:'break.local-selfplay.v2',seed:config.seed,level:config.level,pool,rulesFingerprint,baselineSha,intentSha};
   const planFile = path.join(data,'self-play-plan.json'),baselineFile = path.join(data,'baseline-ai.js');
   if (fs.existsSync(planFile)) {
     if (fs.readFileSync(planFile,'utf8') !== JSON.stringify(plan)) throw Error('Run configuration or code changed; choose a new --out directory');

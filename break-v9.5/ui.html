@@ -82,6 +82,8 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--court); ou
 .setup { display: grid; gap: 14px; margin-top: 14px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); padding-bottom: 40px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 10px; align-content: start; min-width: 0; }
 .panel h2 { margin: 0; font-size: 13px; letter-spacing: .1em; color: var(--muted); font-weight: 700; }
+.recognition-input{width:100%;min-height:72px;resize:vertical;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);color:var(--ink)}
+.recognition-result{display:grid;gap:10px}.recognition-result h3{font-size:17px;margin:0;color:var(--ink)}.recognition-result p{margin:0}.recognition-tags{display:flex;gap:6px;flex-wrap:wrap}.recognition-tags span{border-radius:999px;background:var(--teal-soft);padding:4px 9px;font-size:12px}.recognition-evidence{margin:0;padding-left:20px}.recognition-evidence li{margin:6px 0}.recognition-evidence small{display:block;color:var(--muted);overflow-wrap:anywhere}.recognition-result details{border-top:1px solid var(--line);padding-top:8px}.recognition-cardlist{display:flex;flex-wrap:wrap;gap:5px;font-size:12px}.recognition-cardlist span{background:var(--sunk);padding:4px 7px;border-radius:6px}
 label.field { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
 select { font: inherit; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--sunk); color: var(--ink); }
 .deckstrip { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
@@ -93,7 +95,7 @@ select { font: inherit; padding: 10px; border-radius: 8px; border: 1px solid var
 .modebar { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-top: 14px; background: var(--sunk); border: 1px solid var(--line); border-radius: 999px; max-width: 420px; }
 .modebar button { border: 0; border-radius: 999px; padding: 10px 12px; min-height: 44px; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
 .modebar button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
-body[data-mode="online"] .solo-only, body[data-mode="solo"] .online-only, body[data-room="1"] #deckPanel, body[data-room="1"] #modebar { display: none !important; }
+body[data-mode="online"] .solo-only, body[data-mode="solo"] .online-only, body[data-room="1"] #deckPanel, body[data-room="1"] #recognitionPanel, body[data-room="1"] #modebar { display: none !important; }
 .ol-input { font: inherit; padding: 11px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--sunk); color: var(--ink); min-width: 0; width: 100%; }
 .ol-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ol-row > * { min-width: 0; }
@@ -969,6 +971,15 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
       <button class="chip" type="button" id="supportBtn">卡庫／支援狀態</button>
       <p class="sub card-data-credit" id="cardDataCredit">卡片資料與中文翻譯來自 <a href="https://weilun2022.github.io/haikyuu-cards/" target="_blank" rel="noopener noreferrer">排球少年卡牌資料庫</a>。</p>
     </div>
+    <section class="panel" id="recognitionPanel" aria-labelledby="recognitionTitle">
+      <h2 id="recognitionTitle">牌組識別</h2>
+      <p class="sub">貼分享碼，或選擇卡牌資料庫匯出的 PNG。只在此裝置分析，不會自動上傳。</p>
+      <label class="field" for="recognitionCode">分享碼／分享連結<textarea class="recognition-input" id="recognitionCode" placeholder="貼上 …?deck=… 或分享碼" spellcheck="false"></textarea></label>
+      <div class="opts"><button class="chip" type="button" id="recognitionAnalyze">分析分享碼</button><button class="chip" type="button" id="recognitionCurrent">分析目前牌組</button></div>
+      <label class="field" for="recognitionFile">構築圖片（支援含卡表資料的 PNG）<input id="recognitionFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <p class="sub">一般拍照或截圖目前不能直接辨識；請先在<a href="https://weilun2022.github.io/haikyuu-cards/" target="_blank" rel="noopener noreferrer">卡牌資料庫</a>核對並建立卡表，再貼分享碼。</p>
+      <div id="recognitionOutput" class="recognition-result" role="status" aria-live="polite"></div>
+    </section>
     <div class="panel solo-only">
       <h2>AI 對手</h2>
       <label class="field" for="aiDeck">牌組<select id="aiDeck"><option value="seijoh">青葉城西（第四彈）</option></select></label>
@@ -1069,7 +1080,7 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
 </script>
 <script>
 (() => {
-  const E = window.BreakEngine, IMG = window.CARD_IMG || {}, DT = window.BreakDeckTools, CL = window.BreakCardLibrary;
+  const E = window.BreakEngine, IMG = window.CARD_IMG || {}, DT = window.BreakDeckTools, CL = window.BreakCardLibrary, DR = window.BreakDeckRecognition;
   document.getElementById("runtimeStatus").textContent = "✅ JavaScript 已執行，正在載入牌組及遊戲…";
   const { DEF, DECKS, nm, isC, st } = E;
   const replayDeckCatalog=JSON.parse(JSON.stringify(DECKS));
@@ -1133,6 +1144,21 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
   };$('aiDeck').onchange=()=>{store.set('bk_ai',$('aiDeck').value);refresh();};refresh();
   $('gameMode').onchange = () => { store.set('bk_game_mode', $('gameMode').value); const me=$('myDeck').value, ai=$('aiDeck').value; fill($('myDeck'),MY_DECKS,me);fill($('aiDeck'),AI_DECKS,ai);refresh(); };
 
+  function showRecognition(deck){
+    const result=DR.analyze(deck),list=result.rows.map(r=>`<span>${esc(r.name)}（${esc(r.code)}）×${r.count}</span>`).join('');
+    $('recognitionOutput').innerHTML=`<h3>${esc(result.title)}</h3><p>${esc(result.name)}・${result.total} 張・Event ${result.events} 張</p>
+      <div class="recognition-tags"><span>主要：${esc(result.labels[result.primary]||'綜合數值')}</span>${result.secondary.map(k=>`<span>輔助：${esc(result.labels[k])}</span>`).join('')}</div>
+      <p>${esc(result.summary)}</p><p class="sub">依投入張數、卡片實際效果、資源流向與接球防線推估；不是勝率或實戰操作保證。</p>
+      <strong>運轉路線</strong><ol class="recognition-evidence">${result.steps.map(step=>`<li>${esc(step)}</li>`).join('')}</ol>
+      <strong>主軸證據</strong><ul class="recognition-evidence">${result.evidence.map(e=>`<li>${esc(e.name)}（${esc(e.code)}）×${e.count}<small>${esc(e.reason)}</small><small>${esc(e.skill||'以印刷數值提供此打法的基礎能力。')}</small></li>`).join('')||'<li>沒有明顯單一主軸，建議核對卡表與技能條件。</li>'}</ul>
+      ${result.combos.length?`<strong>卡文點名的搭配</strong><ul>${result.combos.map(c=>`<li>${esc(c.fromName)}（${esc(c.from)}）→ ${esc(c.toName)}（${esc(c.to)}）</li>`).join('')}</ul>`:''}
+      ${result.notes.length?`<strong>使用時留意</strong><ul>${result.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}
+      <details><summary>核對完整卡表（${result.rows.length} 種）</summary><div class="recognition-cardlist">${list}</div></details>`;
+  }
+  $('recognitionAnalyze').onclick=()=>{try{showRecognition(DT.parseShare($('recognitionCode').value,DEF,{mode:'numeric'}));}catch(e){$('recognitionOutput').textContent='無法分析：'+e.message;}};
+  $('recognitionCurrent').onclick=()=>{try{const deck=DECKS[$('myDeck').value];if(!deck)throw Error('請先選擇我的牌組');showRecognition(DT.parseDeck({n:deck.name,c:Object.entries(deck.cards)},DEF,{mode:'numeric'}));}catch(e){$('recognitionOutput').textContent='無法分析：'+e.message;}};
+  $('recognitionFile').onchange=async()=>{const file=$('recognitionFile').files?.[0];if(!file)return;$('recognitionOutput').textContent='正在讀取圖片中的卡表…';try{if(file.size>20*1024*1024)throw Error('圖片超過 20 MB');const deck=DR.readPngDeck(await file.arrayBuffer());showRecognition(DT.parseDeck({n:deck.name,c:deck.cards},DEF,{mode:'numeric'}));}catch(e){$('recognitionOutput').textContent='無法分析：'+e.message;}finally{$('recognitionFile').value='';}};
+
   sharing=new BreakDeckSharing(localStorage,{deck:id=>personal.decks.find(d=>d.id===id),changed:renderSharing});
   function deckSyncStatus(){if(!$('deckSyncStatus'))return;$('deckSyncStatus').textContent=deckSync.status()+(deckSync.notice?'・'+deckSync.notice:'');$('deckSyncRetry').hidden=!deckSync.error;}
   function unifiedDecksChanged(){const selected=$('myDeck').value;syncMyDecks();fill($('myDeck'),MY_DECKS,selected);refresh();deckSyncStatus();if(OL.client)syncSharing();$('aiCloud').disabled=!personal.decks.length;}
@@ -1146,11 +1172,43 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
     me: { key: 'custom', store: 'bk_custom_deck', sel: 'myDeck', list: MY_DECKS, pick: 'bk_my', label: '我方' },
     ai: { key: 'custom_ai', store: 'bk_custom_ai_deck', sel: 'aiDeck', list: AI_DECKS, pick: 'bk_ai', label: 'AI' },
   };
-  function saveDeck(target, deck) {
+  function saveDeck(target, deck, isPublic = $('shareNewPublic')?.checked ?? true) {
     const t = TARGET[target];
-    if(target==='me'){const id=personal.add(deck);sharing.set(id,$('shareNewPublic')?.checked??true);syncMyDecks();store.set(t.pick,id);fill($(t.sel),t.list,id);}
+    if(target==='me'){const id=personal.add(deck);sharing.set(id,isPublic);syncMyDecks();store.set(t.pick,id);fill($(t.sel),t.list,id);}
     else {localStorage.setItem(t.store,DT.exportDeck(deck));DECKS[t.key]=deck;store.set(t.pick,t.key);if(!t.list.includes(t.key))t.list.push(t.key);fill($(t.sel),t.list,t.key);}
     refresh();
+  }
+  function deckChanges(before, after) {
+    return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(c => (before[c] || 0) !== (after[c] || 0)).map(c => `${nm(c)}（${c}）×${before[c] || 0} → ×${after[c] || 0}`);
+  }
+  // A same-name import asks first, so a re-import can replace the old deck instead of adding another.
+  function importDeck(target, deck) {
+    const matches = target === 'me' ? personal.decks.filter(d => d.name.trim() === deck.name.trim()) : [];
+    if (!matches.length) { saveDeck(target, deck); closeSheet(); return; }
+    const isPublic = $('shareNewPublic')?.checked ?? true, seen = new Map(matches.map(d => [d.id, sharing.signature(d)]));
+    const current = $('myDeck').value, initial = matches.some(d => d.id === current) ? current : matches[0].id;
+    openSheet(`<h3>已有同名牌組</h3><p>「${esc(deck.name)}」和你之前的牌組同名。要更新原牌組，還是另外匯入一副新牌組？</p>
+      ${matches.length > 1 ? `<label class="field">要更新哪一副<select id="dupDeck">${matches.map((d, i) => `<option value="${esc(d.id)}" ${d.id === initial ? 'selected' : ''}>第 ${i + 1} 副（${deckChanges(d.cards, deck.cards).length} 種卡不同）</option>`).join('')}</select></label>` : ''}
+      <div id="dupDiff" aria-live="polite"></div><p id="dupError" class="imp-bad" role="alert"></p>
+      <div class="opts"><button class="opt primary" type="button" id="dupUpdate"></button><button class="opt" type="button" id="dupAdd">另匯入新牌組</button></div>`);
+    const selected = () => $('dupDeck')?.value || initial;
+    const renderDiff = () => {
+      const old = personal.decks.find(d => d.id === selected()), changes = old ? deckChanges(old.cards, deck.cards) : [];
+      let hasDraft = false; try { hasDraft = !!drafts.get(selected()); } catch {}
+      $('dupUpdate').textContent = changes.length ? '更新原牌組' : '使用原牌組';
+      $('dupDiff').innerHTML = (changes.length ? `<p class="sub">將變更 ${changes.length} 種卡：</p><ul class="sub">${changes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="imp-good">卡片內容完全相同。</p>') + (hasDraft && changes.length ? '<p class="imp-bad">這副牌組有未儲存的編輯草稿，更新後草稿會被捨棄。</p>' : '');
+    };
+    if ($('dupDeck')) $('dupDeck').onchange = renderDiff;
+    renderDiff();
+    $('dupUpdate').onclick = () => {
+      try {
+        const id = selected(), old = personal.decks.find(d => d.id === id);
+        if (!old || sharing.signature(old) !== seen.get(id)) throw Error('這副牌組剛被其他裝置更新，請重新匯入一次');
+        if (deckChanges(old.cards, deck.cards).length) { personal.update(id, deck); try { drafts.remove(id); } catch {} sharing.set(id, !!sharing.row(id).public); }
+        selectPersonal(id); closeSheet();
+      } catch (e) { $('dupError').textContent = e.message; }
+    };
+    $('dupAdd').onclick = () => { try { saveDeck(target, deck, isPublic); closeSheet(); } catch (e) { $('dupError').textContent = e.message; } };
   }
   function sharePreview(target) {
     const box = $('sharePreview');
@@ -1164,7 +1222,7 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
       <div class="deckstrip imp-strip">${all.map(([c, n]) => `<figure class="${lockedSet.has(c) ? 'imp-locked' : ''}"><button class="cbtn" type="button" data-card="${c}">${img(c)}</button><span>×${n}</span>${lockedSet.has(c) ? '<em>未開放</em>' : ''}</figure>`).join('')}</div>
       ${info.ok ? `<p class="imp-good">可以匯入</p><button class="opt primary" type="button" id="shareSave">匯入為${TARGET[target].label}牌組</button>`
         : `<ul class="imp-bad">${info.problems.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${info.locked.length ? '<p class="sub">技能尚未自動化的卡目前不能上場；可切換「數值模式」照數值使用。</p>' : ''}`}`;
-    if (info.ok) $('shareSave').onclick = () => { try { saveDeck(target, DT.parseDeck({ n: info.name, c: Object.entries(info.cards) }, DEF, modeOptions())); closeSheet(); } catch (e) { box.insertAdjacentHTML('beforeend', `<p class="imp-bad">${esc(e.message)}</p>`); } };
+    if (info.ok) $('shareSave').onclick = () => { try { importDeck(target, DT.parseDeck({ n: info.name, c: Object.entries(info.cards) }, DEF, modeOptions())); } catch (e) { box.insertAdjacentHTML('beforeend', `<p class="imp-bad">${esc(e.message)}</p>`); } };
     return info;
   }
   function openImporter(target, prefill = '') {
@@ -1185,7 +1243,7 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
     shareInput.addEventListener('paste', () => setTimeout(() => { if (shareInput.isConnected && $('shareURL') === shareInput) sharePreview(target); }, 0));
     if (prefill) { $('shareURL').value = prefill; sharePreview(target); }
     $('saveCustom').onclick = () => {
-      try { saveDeck(target, DT.parseDeck($('customJSON').value, DEF, modeOptions())); closeSheet(); }
+      try { importDeck(target, DT.parseDeck($('customJSON').value, DEF, modeOptions())); }
       catch (e) { $('customError').textContent = e.message; }
     };
     const copy = text => { if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(() => { $('customError').textContent = '複製失敗，請手動選取文字'; }); else { $('customJSON').select(); $('customError').textContent = '請手動複製選取的文字'; } };
