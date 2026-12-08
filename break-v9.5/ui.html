@@ -1146,11 +1146,43 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
     me: { key: 'custom', store: 'bk_custom_deck', sel: 'myDeck', list: MY_DECKS, pick: 'bk_my', label: '我方' },
     ai: { key: 'custom_ai', store: 'bk_custom_ai_deck', sel: 'aiDeck', list: AI_DECKS, pick: 'bk_ai', label: 'AI' },
   };
-  function saveDeck(target, deck) {
+  function saveDeck(target, deck, isPublic = $('shareNewPublic')?.checked ?? true) {
     const t = TARGET[target];
-    if(target==='me'){const id=personal.add(deck);sharing.set(id,$('shareNewPublic')?.checked??true);syncMyDecks();store.set(t.pick,id);fill($(t.sel),t.list,id);}
+    if(target==='me'){const id=personal.add(deck);sharing.set(id,isPublic);syncMyDecks();store.set(t.pick,id);fill($(t.sel),t.list,id);}
     else {localStorage.setItem(t.store,DT.exportDeck(deck));DECKS[t.key]=deck;store.set(t.pick,t.key);if(!t.list.includes(t.key))t.list.push(t.key);fill($(t.sel),t.list,t.key);}
     refresh();
+  }
+  function deckChanges(before, after) {
+    return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(c => (before[c] || 0) !== (after[c] || 0)).map(c => `${nm(c)}（${c}）×${before[c] || 0} → ×${after[c] || 0}`);
+  }
+  // A same-name import asks first, so a re-import can replace the old deck instead of adding another.
+  function importDeck(target, deck) {
+    const matches = target === 'me' ? personal.decks.filter(d => d.name.trim() === deck.name.trim()) : [];
+    if (!matches.length) { saveDeck(target, deck); closeSheet(); return; }
+    const isPublic = $('shareNewPublic')?.checked ?? true, seen = new Map(matches.map(d => [d.id, sharing.signature(d)]));
+    const current = $('myDeck').value, initial = matches.some(d => d.id === current) ? current : matches[0].id;
+    openSheet(`<h3>已有同名牌組</h3><p>「${esc(deck.name)}」和你之前的牌組同名。要更新原牌組，還是另外匯入一副新牌組？</p>
+      ${matches.length > 1 ? `<label class="field">要更新哪一副<select id="dupDeck">${matches.map((d, i) => `<option value="${esc(d.id)}" ${d.id === initial ? 'selected' : ''}>第 ${i + 1} 副（${deckChanges(d.cards, deck.cards).length} 種卡不同）</option>`).join('')}</select></label>` : ''}
+      <div id="dupDiff" aria-live="polite"></div><p id="dupError" class="imp-bad" role="alert"></p>
+      <div class="opts"><button class="opt primary" type="button" id="dupUpdate"></button><button class="opt" type="button" id="dupAdd">另匯入新牌組</button></div>`);
+    const selected = () => $('dupDeck')?.value || initial;
+    const renderDiff = () => {
+      const old = personal.decks.find(d => d.id === selected()), changes = old ? deckChanges(old.cards, deck.cards) : [];
+      let hasDraft = false; try { hasDraft = !!drafts.get(selected()); } catch {}
+      $('dupUpdate').textContent = changes.length ? '更新原牌組' : '使用原牌組';
+      $('dupDiff').innerHTML = (changes.length ? `<p class="sub">將變更 ${changes.length} 種卡：</p><ul class="sub">${changes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="imp-good">卡片內容完全相同。</p>') + (hasDraft && changes.length ? '<p class="imp-bad">這副牌組有未儲存的編輯草稿，更新後草稿會被捨棄。</p>' : '');
+    };
+    if ($('dupDeck')) $('dupDeck').onchange = renderDiff;
+    renderDiff();
+    $('dupUpdate').onclick = () => {
+      try {
+        const id = selected(), old = personal.decks.find(d => d.id === id);
+        if (!old || sharing.signature(old) !== seen.get(id)) throw Error('這副牌組剛被其他裝置更新，請重新匯入一次');
+        if (deckChanges(old.cards, deck.cards).length) { personal.update(id, deck); try { drafts.remove(id); } catch {} sharing.set(id, !!sharing.row(id).public); }
+        selectPersonal(id); closeSheet();
+      } catch (e) { $('dupError').textContent = e.message; }
+    };
+    $('dupAdd').onclick = () => { try { saveDeck(target, deck, isPublic); closeSheet(); } catch (e) { $('dupError').textContent = e.message; } };
   }
   function sharePreview(target) {
     const box = $('sharePreview');
@@ -1164,7 +1196,7 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
       <div class="deckstrip imp-strip">${all.map(([c, n]) => `<figure class="${lockedSet.has(c) ? 'imp-locked' : ''}"><button class="cbtn" type="button" data-card="${c}">${img(c)}</button><span>×${n}</span>${lockedSet.has(c) ? '<em>未開放</em>' : ''}</figure>`).join('')}</div>
       ${info.ok ? `<p class="imp-good">可以匯入</p><button class="opt primary" type="button" id="shareSave">匯入為${TARGET[target].label}牌組</button>`
         : `<ul class="imp-bad">${info.problems.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${info.locked.length ? '<p class="sub">技能尚未自動化的卡目前不能上場；可切換「數值模式」照數值使用。</p>' : ''}`}`;
-    if (info.ok) $('shareSave').onclick = () => { try { saveDeck(target, DT.parseDeck({ n: info.name, c: Object.entries(info.cards) }, DEF, modeOptions())); closeSheet(); } catch (e) { box.insertAdjacentHTML('beforeend', `<p class="imp-bad">${esc(e.message)}</p>`); } };
+    if (info.ok) $('shareSave').onclick = () => { try { importDeck(target, DT.parseDeck({ n: info.name, c: Object.entries(info.cards) }, DEF, modeOptions())); } catch (e) { box.insertAdjacentHTML('beforeend', `<p class="imp-bad">${esc(e.message)}</p>`); } };
     return info;
   }
   function openImporter(target, prefill = '') {
@@ -1185,7 +1217,7 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
     shareInput.addEventListener('paste', () => setTimeout(() => { if (shareInput.isConnected && $('shareURL') === shareInput) sharePreview(target); }, 0));
     if (prefill) { $('shareURL').value = prefill; sharePreview(target); }
     $('saveCustom').onclick = () => {
-      try { saveDeck(target, DT.parseDeck($('customJSON').value, DEF, modeOptions())); closeSheet(); }
+      try { importDeck(target, DT.parseDeck($('customJSON').value, DEF, modeOptions())); }
       catch (e) { $('customError').textContent = e.message; }
     };
     const copy = text => { if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(() => { $('customError').textContent = '複製失敗，請手動選取文字'; }); else { $('customJSON').select(); $('customError').textContent = '請手動複製選取的文字'; } };

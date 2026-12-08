@@ -1998,3 +1998,13 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 結果：第一階段完成於本機，未提交、未部署。模擬器以相同 80 步實測 WebSocket，雙方合計下載由每步 541.2KB 降為 24.5KB（-95.5%）；房主 529.5KB→12.6KB，對手約 11.8KB 不變；另一輪舊版僅 48 步，379.9KB→23.8KB。房主上傳仍約 260KB／步。規則與資料格式未改。
 - 驗證：OpenJDK 27 已用 Homebrew 安裝，僅供本機模擬器。規則測試 11 組通過（含新增 bundle-sync 19 項；research-retention 單獨重跑通過，與其他測試連跑時受共用資料影響失敗）；replay-rules 缺 /tmp/break-replay.json 未執行，該測試不載入本次改動的客戶端。瀏覽器 rematch（含接手）、spectator、room-delete 通過。online-e2e、surrender-e2e 在原版與新版同位置失敗；empty-room-e2e 兩版都失敗，原版在第 17 行、新版在第 18 行文案比對。三者未修。
 - 部署（2026-11-23）：依使用者指示，f26885f 已發布 Firebase Hosting，未部署資料庫規則。web.app／firebaseapp.com 的 firebase-room-client.js 與本機 SHA256 一致，首頁 HTTP200；index、pilot-runtime、online 一致。正式頁載入新版客戶端，_save 使用 update、_activate 使用單次 get，無 console error。未在正式站開房，真人多人對局與正式流量下降待下一場對局後確認。提交在分支 fix/multiplayer-sync-traffic，未合併 master、未推送。
+
+## 困難 AI 2026-12-09 候選模型人工發布（計畫）
+- 使用者明確要求把本地候選模型更新為線上困難 AI；已知既有自動採用門檻 12/16、實測 11/16，屬使用者指定的人工發布，不改寫原 `promotion-decision.json` 的 `promote:false`。
+- 從正式 master 隔離發布，僅置換 `active-model.json` 並重建依賴此模型的 `pilot-runtime.js`／`index.html`，驗證規則指紋、來源 SHA、安全回歸與正式頁載入；不夾帶 Windows 訓練分支的其他功能或匿名回放資料。
+- 完成後推送正式 master 並發布 Firebase Hosting，核對兩正式網域的檔案雜湊及困難 AI 版本。
+
+## 困難 AI 2026-12-09 候選模型人工發布（發布前驗證）
+- 候選來源為 970 場仍公開回放中的 807 場可重建資料，條善寺 61 場可用；模型原始 SHA256 `4d97262d78160924e2c80374f612e810a88ace5c64ea7015be6855de13a6229a`，啟用後模型檔 SHA256 `5059413f35e244b030fa521a9af261c37366c5de1c88da67f5ef6b1945dff33e`，規則指紋與正式版一致。安全檢查通過；獨立測試 BCE 整體 0.67043→0.63726、條善寺 0.68121→0.64817；換邊 11/16、門檻 12/16，使用者明確指定仍發布。
+- 唯讀取得目前線上 `index.html` SHA256 `6903f2c5a97d8a63286973ec08e829628eb6357d003b98b52d4ff529aca43bd7`。線上已有尚未提交的「匯入同名牌組提示」，已將相同來源補進正式分支；重建後上線頁與目前線上頁逐行比較，只有內嵌 AI 模型一行不同，未帶入 Windows 分支的牌組識別介面。
+- `python3 build.py`、AI 回放／規劃／資源、牌組分享／同步／草稿等目標測試均通過；8 段內嵌腳本可解析，`git diff --check` 通過。待推送 master 與發布 Hosting 後再記最終驗證。
