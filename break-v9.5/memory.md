@@ -2008,3 +2008,9 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 候選來源為 970 場仍公開回放中的 807 場可重建資料，條善寺 61 場可用；模型原始 SHA256 `4d97262d78160924e2c80374f612e810a88ace5c64ea7015be6855de13a6229a`，啟用後模型檔 SHA256 `5059413f35e244b030fa521a9af261c37366c5de1c88da67f5ef6b1945dff33e`，規則指紋與正式版一致。安全檢查通過；獨立測試 BCE 整體 0.67043→0.63726、條善寺 0.68121→0.64817；換邊 11/16、門檻 12/16，使用者明確指定仍發布。
 - 唯讀取得目前線上 `index.html` SHA256 `6903f2c5a97d8a63286973ec08e829628eb6357d003b98b52d4ff529aca43bd7`。線上已有尚未提交的「匯入同名牌組提示」，已將相同來源補進正式分支；重建後上線頁與目前線上頁逐行比較，只有內嵌 AI 模型一行不同，未帶入 Windows 分支的牌組識別介面。
 - `python3 build.py`、AI 回放／規劃／資源、牌組分享／同步／草稿等目標測試均通過；8 段內嵌腳本可解析，`git diff --check` 通過。待推送 master 與發布 Hosting 後再記最終驗證。
+
+## 困難 AI 2026-12-09 候選模型人工發布（結果）
+- 使用者明確要求先更新線上困難 AI，本地模型仍在培養；依此人工發布候選 `neural-value-v1-20261209-johzenji`。原自動門檻 12/16、候選 11/16，`promotion-decision.json` 保持 `promote:false` 供後續審查，未將此發布記成自動晉級。
+- 正式 master 已收到 `2fffd7e`；Firebase Hosting 專案 `haikyuu-playmat` 的目標 `haikyuu-playmat` 發布成功。只變動 Hosting 檔案；資料庫規則、牌局紀錄與玩家資料未變。
+- `haikyuu-playmat.web.app` 與 `haikyuu-playmat.firebaseapp.com` 的 `/`、`/break-v9.5/`、`/break-v9.5/index.html`、`/break-v9.5/pilot-runtime.js`、`/break-v9.5/ai-learning/active-model.json` 均回 HTTP 200；三個正式檔案與發布版 SHA256 完全一致：index `6f29d4349037712e1554a892554f1d3602b8c5247e9f6a40fcc17a2a9c832912`，runtime `360364e897e8445e17f9f2c69d9c6691de0752a096022d118f4b4e0eadf585d3`，active model `5059413f35e244b030fa521a9af261c37366c5de1c88da67f5ef6b1945dff33e`。
+- 正式站瀏覽器可載入首頁、切到「困難（留牌與整回合思考）」，控制台無 error。未以訪客空牌組啟動實際對局；本次變更沒有規則或牌局流程修改，目標測試已通過。
