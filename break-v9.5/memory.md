@@ -2024,3 +2024,12 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 補 `rules/loss-watch.test.js`，覆蓋正式 Match、單人存檔重播、多人房間 checkpoint 重連。`node rules/loss-watch.test.js`、`node rules/watch.test.js`、`node rules/match.test.js` 通過。原有核心邏輯已正確清理，因此未改規則或重建產物，依使用者要求未跑不相關的 300 場牌局測試。
 - 公開站 2026-12-09 可正常載入，載入的程式包含相同 Loss 清理邏輯。尚無該局編號／回放 JSON，無法判定玩家當時少一張是否來自 Loss 前已結算的棄牌、另一張效果或其他流程；需對局紀錄才能做定點修正。未部署。
 - 介面路徑靜態核對：失分按鈕傳 `kind:'loss'`，新牌局視圖的 request ID 不同會清掉舊 `pending`，重新渲染後也會移除手牌上的棄牌標記。本環境缺 Playwright 套件，未完成實際點擊的瀏覽器測試；未將未驗證的 E2E 腳本納入提交。
+
+## 對手負面效果通知期間禁止 Loss（2026-12-09，計畫）
+- 依使用者新要求，對手卡片效果正在要求本回合玩家做選擇時先完成該效果，不提供「失分」；選擇結算完後的下一個合法窗口才可失分。以 P01-087 的強制棄牌為驗收，自己的 PR-029 回收選擇仍可失分。
+- 在正式 Match 的請求層辨識效果來源持有者，令前端不顯示 Loss，伺服器也拒絕繞過介面的 Loss 指令。更新單人存檔、多人房重連及針對性測試；因涉及牌局流程，依規定建置並跑 fuzz、300 場測試。
+
+## 對手負面效果通知期間禁止 Loss（2026-12-10，結果）
+- `rules/match.js` 在對手卡片效果要求本回合玩家回答時設定 `canLoss:false`；正式介面依此隱藏「失分」。Match 命令層額外驗證，舊存檔／房間 checkpoint 中原本允許失分的待選也會改成禁止；同一技能先前決策只差此欄位時可安全續播。玩家自己的回收選擇與對手效果結算後的下一個窗口維持可失分。
+- `rules/loss-watch.test.js` 使用 P01-087 與 PR-029 的真實程序，驗證兩次強制棄牌通知都不能失分、強行送指令不會動牌、完成通知後可失分、舊版待選與答案簽名能接續、單人存檔及多人房重連正確。
+- `python3 build.py`、`node rules/loss-watch.test.js`、`node rules/match.test.js`、`node rules/watch.test.js`、`node fuzz.js`（3,000 場）、`node test.js 300`（六組各 300 場）和 `git diff --check` 通過。建置後 `index.html`／`pilot-runtime.js` 均含新限制。此環境缺 Playwright，未執行直接點擊介面的 E2E；介面 Loss 按鈕條件為 `request.canLoss`，以建置產物與請求測試核對。
