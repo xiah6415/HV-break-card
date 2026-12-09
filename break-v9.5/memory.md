@@ -2014,3 +2014,13 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 正式 master 已收到 `2fffd7e`；Firebase Hosting 專案 `haikyuu-playmat` 的目標 `haikyuu-playmat` 發布成功。只變動 Hosting 檔案；資料庫規則、牌局紀錄與玩家資料未變。
 - `haikyuu-playmat.web.app` 與 `haikyuu-playmat.firebaseapp.com` 的 `/`、`/break-v9.5/`、`/break-v9.5/index.html`、`/break-v9.5/pilot-runtime.js`、`/break-v9.5/ai-learning/active-model.json` 均回 HTTP 200；三個正式檔案與發布版 SHA256 完全一致：index `6f29d4349037712e1554a892554f1d3602b8c5247e9f6a40fcc17a2a9c832912`，runtime `360364e897e8445e17f9f2c69d9c6691de0752a096022d118f4b4e0eadf585d3`，active model `5059413f35e244b030fa521a9af261c37366c5de1c88da67f5ef6b1945dff33e`。
 - 正式站瀏覽器可載入首頁、切到「困難（留牌與整回合思考）」，控制台無 error。未以訪客空牌組啟動實際對局；本次變更沒有規則或牌局流程修改，目標測試已通過。
+
+## 主動 Loss 後負面棄牌殘留（2026-12-09，計畫）
+- 重現 P01-087 類型的下回合非抽牌加手監聽：受影響方在棄牌選擇時主動 Loss，下一球的補牌與 Set 牌加入手牌不得再要求棄牌。
+- 檢查正式 Match／核心與舊 Game 的結算邊界，修正殘留來源，加入針對性回歸；涉及牌局流程，完成後建置並跑規定的 fuzz、300 場測試。
+
+## 主動 Loss 後負面棄牌殘留（2026-12-09，查核結果）
+- 以實際 HV-P01-087 的 `hand_added` 監聽及 HV-PR-029 的兩張非抽牌回收，重現 `move_count` 與 `move_cards` 提示時主動 Loss。兩種情況下，Loss 會清掉監聽與待結算佇列，下一球補牌至 6 張後再拿 Set 牌，手牌為 7 張；舊的棄牌提示不會延續。
+- 補 `rules/loss-watch.test.js`，覆蓋正式 Match、單人存檔重播、多人房間 checkpoint 重連。`node rules/loss-watch.test.js`、`node rules/watch.test.js`、`node rules/match.test.js` 通過。原有核心邏輯已正確清理，因此未改規則或重建產物，依使用者要求未跑不相關的 300 場牌局測試。
+- 公開站 2026-12-09 可正常載入，載入的程式包含相同 Loss 清理邏輯。尚無該局編號／回放 JSON，無法判定玩家當時少一張是否來自 Loss 前已結算的棄牌、另一張效果或其他流程；需對局紀錄才能做定點修正。未部署。
+- 介面路徑靜態核對：失分按鈕傳 `kind:'loss'`，新牌局視圖的 request ID 不同會清掉舊 `pending`，重新渲染後也會移除手牌上的棄牌標記。本環境缺 Playwright 套件，未完成實際點擊的瀏覽器測試；未將未驗證的 E2E 腳本納入提交。
