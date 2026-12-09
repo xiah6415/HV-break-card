@@ -2033,3 +2033,4 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - `rules/match.js` 在對手卡片效果要求本回合玩家回答時設定 `canLoss:false`；正式介面依此隱藏「失分」。Match 命令層額外驗證，舊存檔／房間 checkpoint 中原本允許失分的待選也會改成禁止；同一技能先前決策只差此欄位時可安全續播。玩家自己的回收選擇與對手效果結算後的下一個窗口維持可失分。
 - `rules/loss-watch.test.js` 使用 P01-087 與 PR-029 的真實程序，驗證兩次強制棄牌通知都不能失分、強行送指令不會動牌、完成通知後可失分、舊版待選與答案簽名能接續、單人存檔及多人房重連正確。
 - `python3 build.py`、`node rules/loss-watch.test.js`、`node rules/match.test.js`、`node rules/watch.test.js`、`node fuzz.js`（3,000 場）、`node test.js 300`（六組各 300 場）和 `git diff --check` 通過。建置後 `index.html`／`pilot-runtime.js` 均含新限制。此環境缺 Playwright，未執行直接點擊介面的 E2E；介面 Loss 按鈕條件為 `request.canLoss`，以建置產物與請求測試核對。
+- 本地提交 `1cf48a4`（前置回歸 `359e9fd`）已完成。嘗試 `git push origin HEAD:master` 時自動審核拒絕：直接推送正式預設分支需本次明確授權，先前「自動部署」意圖不足。依審核要求未改用其他方式推送或直接部署；正式站仍為舊版，待使用者針對本次提交授權。
