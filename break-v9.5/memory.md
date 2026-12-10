@@ -2043,3 +2043,4 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 新房間在先發／先接確認後同時發給雙方起手 6 張；兩席各自能提交調度。若接球方先提交，權威端暫存其選擇，待發球方提交後按規則順序完成重抽與 Set 牌；先提交者等待，不公開對方手牌。兩筆指令同時到達、發球方先處理時，也能接收接球方原本的開場請求。
 - 暫存選擇納入房間 checkpoint，接手後仍有效；開場 Undo 清除暫存。新回放記錄開場模式以便重建；既有房間及舊回放沿用原流程。
 - 驗證：雙方任一提交順序、線上會話收到雙方選擇、重連、舊答覆拒絕、網路競態、匿名回放、開場 Undo；多人房、觀戰、線上會話及回放回歸通過。`python3 build.py`、`node fuzz.js`（3,000 局）、`node test.js 300`（六組各 300 局）、`node rules/match.test.js`、生成程式語法及 `git diff --check` 通過。
+- 提交 `239444b` 已推送 GitHub `master`；Firebase Hosting 僅發布 `hosting:haikyuu-playmat`，未變更資料庫規則。正式站兩網域的 `index.html` SHA256 都是 `08f19230709a0158e400ce75c874506bead02a50ff802e57877e1c2ee7100e81`，`pilot-runtime.js` 都是 `bd4c25e316b6083a821f8fbe56cfbce25fba773773a804cb83295faa7aa6b979`，與本地建置完全一致。
