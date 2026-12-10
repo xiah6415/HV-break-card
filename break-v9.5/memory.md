@@ -2035,3 +2035,11 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - `python3 build.py`、`node rules/loss-watch.test.js`、`node rules/match.test.js`、`node rules/watch.test.js`、`node fuzz.js`（3,000 場）、`node test.js 300`（六組各 300 場）和 `git diff --check` 通過。建置後 `index.html`／`pilot-runtime.js` 均含新限制。此環境缺 Playwright，未執行直接點擊介面的 E2E；介面 Loss 按鈕條件為 `request.canLoss`，以建置產物與請求測試核對。
 - 本地提交 `1cf48a4`（前置回歸 `359e9fd`）已完成。嘗試 `git push origin HEAD:master` 時自動審核拒絕：直接推送正式預設分支需本次明確授權，先前「自動部署」意圖不足。依審核要求未改用其他方式推送或直接部署；正式站仍為舊版，待使用者針對本次提交授權。
 - 使用者於 2026-12-10 回覆「ok」，明確同意本次推送與部署。正式 GitHub master 原為 `7823a95`，已快進至 `9bea9c5`；Firebase Hosting 僅部署 `hosting:haikyuu-playmat`，成功發布，資料庫規則未部署。正式 `https://haikyuu-playmat.web.app/` 與 `/break-v9.5/index.html` 的 SHA256 均為 `732e9fa4983bc5f3847f30b2045b4e8ab1b5127096f53f545e8da548e7d72f41`，與本機一致；`/break-v9.5/pilot-runtime.js` 為 `a3ede4d713f1039c692ad879314b49471f26922daf146dda55462084f7f0afe2`，也與本機一致。
+## 多人開場雙方同時調度（2026-12-11，計畫）
+- 新建立的多人房在先發／先接確定後，同時發給雙方 6 張起手牌並顯示各自的調度選擇；雙方提交後才開始發球。先提交的一方只顯示等待，不透露對手手牌或調度選擇。
+- 保留舊房間 checkpoint、單人對局及既有回放的序列流程；驗證雙方任一提交順序、重連、過期答覆、回放和 Undo，建置後跑牌局核心測試。
+
+## 多人開場雙方同時調度（2026-12-11，結果）
+- 新房間在先發／先接確認後同時發給雙方起手 6 張；兩席各自能提交調度。若接球方先提交，權威端暫存其選擇，待發球方提交後按規則順序完成重抽與 Set 牌；先提交者等待，不公開對方手牌。兩筆指令同時到達、發球方先處理時，也能接收接球方原本的開場請求。
+- 暫存選擇納入房間 checkpoint，接手後仍有效；開場 Undo 清除暫存。新回放記錄開場模式以便重建；既有房間及舊回放沿用原流程。
+- 驗證：雙方任一提交順序、線上會話收到雙方選擇、重連、舊答覆拒絕、網路競態、匿名回放、開場 Undo；多人房、觀戰、線上會話及回放回歸通過。`python3 build.py`、`node fuzz.js`（3,000 局）、`node test.js 300`（六組各 300 局）、`node rules/match.test.js`、生成程式語法及 `git diff --check` 通過。

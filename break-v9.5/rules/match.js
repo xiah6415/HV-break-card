@@ -33,7 +33,7 @@ class InteractiveKernel extends Kernel {
  }
 }
 class Match {
- constructor({id='pilot',seed=1,decks,mode='strict',wantsAck=[true,true],interactiveDraws=false,openingCoin=false}={}) {
+ constructor({id='pilot',seed=1,decks,mode='strict',wantsAck=[true,true],interactiveDraws=false,openingCoin=false,simultaneousMulligan=false}={}) {
   if(!['strict','numeric'].includes(mode))throw Error('UNSUPPORTED_MODE');
   if(!Array.isArray(decks)||decks.length!==2)throw Error('Two decks required');
   for(const deck of decks){if(deck.length!==40)throw Error('Deck requires 40 cards');if(deck.filter(c=>library.card(c)?.kind==='E').length>8)throw Error('At most 8 Events');for(const c of deck){const grant=library.permission(c);if(!['basic','shared'].includes(grant?.kind))throw Error('PILOT_UNSUPPORTED_SKILL: '+c);}}
@@ -42,6 +42,7 @@ class Match {
   this.epoch=1;
   this._kernel.state.match={contractVersion:'break.state.v1',hostVersion:'break.host.v1',id,mode,rulesVersion:runtime.fingerprint,catalogFingerprint:runtime.fingerprint,phase:'setup',seed:seed>>>0,pc:'firstService',rally:0,turnNo:0,server:null,firstServer:null,dice:null,diceWinner:null,firstServiceChoice:null,loser:null,lossReason:null,winner:null,outgoing:null,roleTotals:[{},{}],pending:null,decisionIndex:0,history:[],notices:[],continuation:null,wantsAck:[...wantsAck],setupIndex:0};
   this._m.coreVersion=CORE_VERSION;if(interactiveDraws)this._m.interactiveDraws=true;
+  if(simultaneousMulligan)this._m.simultaneousMulligan=true;
   // Same shuffle/dice consumption as old Game; IDs assigned after initial shuffle.
   for(let p=0;p<2;p++){const cards=decks[p].map(c=>library.requirePlayable(c,mode));this._shuffleArray(cards);for(const c of cards)this._kernel.addCard(full(c),p,'deck');}
   this._identity=identity(this._kernel.state.cards);
@@ -169,7 +170,7 @@ class Match {
    case 'coinGuess': {const guess=this._ask('coinGuess',0,{type:'single'},['heads','tails'],{prompt:'猜硬幣正面或反面；猜中可選先發或先接'}),result=this._random()<0.5?'heads':'tails';this._m.coin={guess,result,guesser:0,winner:guess===result?0:1};this._m.diceWinner=this._m.coin.winner;this._next('firstService');break;}
    case 'firstService': {const w=this._m.diceWinner,c=this._ask('firstService',w,{type:'single'},['serve','receive'],{...(this._m.openingCoin?{coin:this._m.coin,prompt:'猜硬幣勝方：選擇先發或先接'}:{dice:this._m.dice}),winner:w});this._m.firstServiceChoice=c;this._m.server=this._m.firstServer=c==='serve'?w:1-w;this._m.rollIndex=0;this._next('roll');break;}
    case 'roll': {const i=this._m.rollIndex;if(i<2){if(this._m.wantsAck[i])this._ask('roll',i,{type:'ack'},[true],{...(this._m.openingCoin?{coin:this._m.coin}:{dice:this._m.dice}),winner:this._m.diceWinner,choice:this._m.firstServiceChoice,server:this._m.server});this._m.rollIndex++;}else this._next('setupDraw');break;}
-   case 'setupDraw': {const q=this._m.setupIndex===0?this._m.server:1-this._m.server;k.drawRule(q,6);this._m.setupPlayer=q;this._next('mulligan');break;}
+   case 'setupDraw': {const q=this._m.setupIndex===0?this._m.server:1-this._m.server;if(this._m.simultaneousMulligan){if(this._m.setupIndex===0){k.drawRule(this._m.server,6);k.drawRule(1-this._m.server,6);}}else k.drawRule(q,6);this._m.setupPlayer=q;this._next('mulligan');break;}
    case 'mulligan': {const q=this._m.setupPlayer,hand=[...this._zone(q,'hand')],ids=this._ask('mulligan',q,{type:'cards',min:0,max:hand.length,ordered:false},hand,{role:q===this._m.server?'serve':'receive'});if(ids.length){for(const id of [...ids].sort((a,b)=>hand.indexOf(b)-hand.indexOf(a)))this._move(id,q,'deck');this._shuffleArray(this._zone(q,'deck'));k.drawRule(q,ids.length);}for(let i=0;i<2;i++)this._move(k.top(q,'deck'),q,'sets');this._m.setupIndex++;this._next(this._m.setupIndex<2?'setupDraw':'rallyStart');break;}
    case 'rallyStart': this._m.phase='rally';this._m.rally++;this._begin(this._m.server,'serve');this._notice('serve',{player:this._m.server});this._next('serve');break;
    case 'serve': this._pick('serve','serve','serveEvent');break;
@@ -199,6 +200,14 @@ class Match {
   }
  }
  request(actor){if(!this._m.pending||this._m.pending.actor!==actor)return null;return copy(this._m.pending);}
+ openingRequest(actor){
+  const r=this._m.pending;
+  if(!this._m.simultaneousMulligan||r?.kind!=='mulligan'||r.actor!==this._m.server||actor!==1-r.actor||this._m.setupIndex!==0)return null;
+  const hand=[...this._zone(actor,'hand')],request=copy(r);
+  request.actor=actor;request.requestId=this._m.id+':'+this.epoch+':opening:'+actor;
+  request.options=this._options(hand);request.input.max=hand.length;request.context.role='receive';
+  return request;
+ }
  command(command){
   if(command?.kind==='answer')return this.dispatch(command.answer);
   if(command?.kind==='surrender'){

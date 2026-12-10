@@ -1219,7 +1219,7 @@ class InteractiveKernel extends Kernel {
  }
 }
 class Match {
- constructor({id='pilot',seed=1,decks,mode='strict',wantsAck=[true,true],interactiveDraws=false,openingCoin=false}={}) {
+ constructor({id='pilot',seed=1,decks,mode='strict',wantsAck=[true,true],interactiveDraws=false,openingCoin=false,simultaneousMulligan=false}={}) {
   if(!['strict','numeric'].includes(mode))throw Error('UNSUPPORTED_MODE');
   if(!Array.isArray(decks)||decks.length!==2)throw Error('Two decks required');
   for(const deck of decks){if(deck.length!==40)throw Error('Deck requires 40 cards');if(deck.filter(c=>library.card(c)?.kind==='E').length>8)throw Error('At most 8 Events');for(const c of deck){const grant=library.permission(c);if(!['basic','shared'].includes(grant?.kind))throw Error('PILOT_UNSUPPORTED_SKILL: '+c);}}
@@ -1228,6 +1228,7 @@ class Match {
   this.epoch=1;
   this._kernel.state.match={contractVersion:'break.state.v1',hostVersion:'break.host.v1',id,mode,rulesVersion:runtime.fingerprint,catalogFingerprint:runtime.fingerprint,phase:'setup',seed:seed>>>0,pc:'firstService',rally:0,turnNo:0,server:null,firstServer:null,dice:null,diceWinner:null,firstServiceChoice:null,loser:null,lossReason:null,winner:null,outgoing:null,roleTotals:[{},{}],pending:null,decisionIndex:0,history:[],notices:[],continuation:null,wantsAck:[...wantsAck],setupIndex:0};
   this._m.coreVersion=CORE_VERSION;if(interactiveDraws)this._m.interactiveDraws=true;
+  if(simultaneousMulligan)this._m.simultaneousMulligan=true;
   // Same shuffle/dice consumption as old Game; IDs assigned after initial shuffle.
   for(let p=0;p<2;p++){const cards=decks[p].map(c=>library.requirePlayable(c,mode));this._shuffleArray(cards);for(const c of cards)this._kernel.addCard(full(c),p,'deck');}
   this._identity=identity(this._kernel.state.cards);
@@ -1355,7 +1356,7 @@ class Match {
    case 'coinGuess': {const guess=this._ask('coinGuess',0,{type:'single'},['heads','tails'],{prompt:'猜硬幣正面或反面；猜中可選先發或先接'}),result=this._random()<0.5?'heads':'tails';this._m.coin={guess,result,guesser:0,winner:guess===result?0:1};this._m.diceWinner=this._m.coin.winner;this._next('firstService');break;}
    case 'firstService': {const w=this._m.diceWinner,c=this._ask('firstService',w,{type:'single'},['serve','receive'],{...(this._m.openingCoin?{coin:this._m.coin,prompt:'猜硬幣勝方：選擇先發或先接'}:{dice:this._m.dice}),winner:w});this._m.firstServiceChoice=c;this._m.server=this._m.firstServer=c==='serve'?w:1-w;this._m.rollIndex=0;this._next('roll');break;}
    case 'roll': {const i=this._m.rollIndex;if(i<2){if(this._m.wantsAck[i])this._ask('roll',i,{type:'ack'},[true],{...(this._m.openingCoin?{coin:this._m.coin}:{dice:this._m.dice}),winner:this._m.diceWinner,choice:this._m.firstServiceChoice,server:this._m.server});this._m.rollIndex++;}else this._next('setupDraw');break;}
-   case 'setupDraw': {const q=this._m.setupIndex===0?this._m.server:1-this._m.server;k.drawRule(q,6);this._m.setupPlayer=q;this._next('mulligan');break;}
+   case 'setupDraw': {const q=this._m.setupIndex===0?this._m.server:1-this._m.server;if(this._m.simultaneousMulligan){if(this._m.setupIndex===0){k.drawRule(this._m.server,6);k.drawRule(1-this._m.server,6);}}else k.drawRule(q,6);this._m.setupPlayer=q;this._next('mulligan');break;}
    case 'mulligan': {const q=this._m.setupPlayer,hand=[...this._zone(q,'hand')],ids=this._ask('mulligan',q,{type:'cards',min:0,max:hand.length,ordered:false},hand,{role:q===this._m.server?'serve':'receive'});if(ids.length){for(const id of [...ids].sort((a,b)=>hand.indexOf(b)-hand.indexOf(a)))this._move(id,q,'deck');this._shuffleArray(this._zone(q,'deck'));k.drawRule(q,ids.length);}for(let i=0;i<2;i++)this._move(k.top(q,'deck'),q,'sets');this._m.setupIndex++;this._next(this._m.setupIndex<2?'setupDraw':'rallyStart');break;}
    case 'rallyStart': this._m.phase='rally';this._m.rally++;this._begin(this._m.server,'serve');this._notice('serve',{player:this._m.server});this._next('serve');break;
    case 'serve': this._pick('serve','serve','serveEvent');break;
@@ -1385,6 +1386,14 @@ class Match {
   }
  }
  request(actor){if(!this._m.pending||this._m.pending.actor!==actor)return null;return copy(this._m.pending);}
+ openingRequest(actor){
+  const r=this._m.pending;
+  if(!this._m.simultaneousMulligan||r?.kind!=='mulligan'||r.actor!==this._m.server||actor!==1-r.actor||this._m.setupIndex!==0)return null;
+  const hand=[...this._zone(actor,'hand')],request=copy(r);
+  request.actor=actor;request.requestId=this._m.id+':'+this.epoch+':opening:'+actor;
+  request.options=this._options(hand);request.input.max=hand.length;request.context.role='receive';
+  return request;
+ }
  command(command){
   if(command?.kind==='answer')return this.dispatch(command.answer);
   if(command?.kind==='surrender'){
@@ -1583,14 +1592,24 @@ const copy=x=>JSON.parse(JSON.stringify(x));
 class RoomAuthority{
  constructor({id,decks,players,seed=1,mode='strict',checkpoint,log={},interactiveDraws=false,openingCoin=false}){
   if(!Array.isArray(players)||players.length!==2||players[0]===players[1])throw Error('INVALID_PLAYERS');
-  this.players=[...players];this.log=copy(log);this.undoPending=copy(checkpoint?.undoPending||null);
-  const c=checkpoint||{id,decks,seed,mode,publishVersion:1,archiveId:crypto.randomUUID().replaceAll('-',''),...(openingCoin?{openingCoin:true}:{}),...(interactiveDraws?{interactiveDraws:true}:{})};
+  this.players=[...players];this.log=copy(log);this.undoPending=copy(checkpoint?.undoPending||null);this.openingPrecommit=copy(checkpoint?.openingPrecommit||null);
+  const c=checkpoint||{id,decks,seed,mode,publishVersion:1,archiveId:crypto.randomUUID().replaceAll('-',''),simultaneousMulligan:true,...(openingCoin?{openingCoin:true}:{}),...(interactiveDraws?{interactiveDraws:true}:{})};
   if(checkpoint&&(c.schema!==1||JSON.stringify(c.players)!==JSON.stringify(players)))throw Error('CHECKPOINT_PLAYERS_MISMATCH');
-  this.config={...(c.publishVersion===1?{publishVersion:1,archiveId:c.archiveId}:{}),id:c.id,decks:copy(c.decks),seed:c.seed,mode:c.mode,...(c.openingCoin?{openingCoin:true}:{}),...(c.interactiveDraws?{interactiveDraws:true}:{})};
+  this.config={...(c.publishVersion===1?{publishVersion:1,archiveId:c.archiveId}:{}),id:c.id,decks:copy(c.decks),seed:c.seed,mode:c.mode,...(c.simultaneousMulligan?{simultaneousMulligan:true}:{}),...(c.openingCoin?{openingCoin:true}:{}),...(c.interactiveDraws?{interactiveDraws:true}:{})};
   this.match=new Match({...this.config,wantsAck:[true,true]});
   if(checkpoint){this.match.epoch=c.epoch;this.match.restore(c.snapshot);}
  }
  publicReplay(){return Replay.build(this.config,this.match,{id:this.config.archiveId});}
+ _openingRequest(actor){return this.openingPrecommit?null:this.match.openingRequest(actor);}
+ _applyOpeningPrecommit(){
+  const saved=this.openingPrecommit;if(!saved)return;
+  const r=this.match.request(saved.actor);
+  if(!r||r.kind!=='mulligan'||!H.validate(r,H.makeAnswer(r,saved.value)).ok)throw Error('OPENING_PRECOMMIT_DIVERGED');
+  this.match.command({kind:'answer',answer:H.makeAnswer(r,saved.value)});this.openingPrecommit=null;
+ }
+ _lateOpeningAnswer(r,answer){
+  return r?.kind==='mulligan'&&this.match._m.simultaneousMulligan&&this.match._m.setupIndex===1&&r.actor===1-this.match._m.server&&answer?.matchId===r.matchId&&answer.epoch===r.epoch&&answer.actor===r.actor&&answer.requestId===r.matchId+':'+r.epoch+':opening:'+r.actor&&H.checkValue(r,answer.value).ok;
+ }
  expireUndo(now=Date.now()){if(this.undoPending&&this.undoPending.expiresAt<=now){this.undoPending=null;return true;}return false;}
  _undoIndex(actor){const h=this.match._m.history;for(let i=h.length-1;i>=0;i--)if(h[i].actor===actor)return i;return -1;}
  _turnStartIndex(actor){
@@ -1605,7 +1624,7 @@ class RoomAuthority{
   const m=new Match({...this.config,wantsAck:[true,true]});
   for(const e of this.match._m.history.slice(0,index))this._replayEvent(m,e);return m;
  }
- _approveUndo(){const next=this._replayUntil(this.undoPending.targetIndex);next.epoch=this.match.epoch;next.restore(next.snapshot());this.match=next;this.undoPending=null;}
+ _approveUndo(){const next=this._replayUntil(this.undoPending.targetIndex);next.epoch=this.match.epoch;next.restore(next.snapshot());this.match=next;this.undoPending=null;this.openingPrecommit=null;}
  _undoCommand(uid,cmdId,c){
   const actor=this.players.indexOf(uid);if(actor<0||c.actor!==actor)throw Error('WRONG_SEAT');
   if(c.matchId!==this.match._m.id||c.epoch!==this.match.epoch||this.match._m.phase==='finished')throw Error('INVALID_OR_STALE_COMMAND');
@@ -1626,22 +1645,25 @@ class RoomAuthority{
  apply(uid,cmdId,command){
   if(this.log[cmdId])return copy(this.log[cmdId]);
   this.expireUndo();
-  const r=this.match.request(0)||this.match.request(1);let ok=false,error=null,preview=null;
+  const actor=this.players.indexOf(uid),r=actor>=0?this.match.request(actor)||this._openingRequest(actor):null;let ok=false,error=null,preview=null;
   try{
-   if(['undoRequest','undoReply','undoCancel'].includes(command?.kind)){this._undoCommand(uid,cmdId,command);ok=true;}else if(command?.kind==='surrender'){const actor=this.players.indexOf(uid);if(actor<0||command.actor!==actor)throw Error('WRONG_SEAT');this.match.command(command);this.undoPending=null;ok=true;}else{
+   if(['undoRequest','undoReply','undoCancel'].includes(command?.kind)){this._undoCommand(uid,cmdId,command);ok=true;}else if(command?.kind==='surrender'){const actor=this.players.indexOf(uid);if(actor<0||command.actor!==actor)throw Error('WRONG_SEAT');this.match.command(command);this.undoPending=null;this.openingPrecommit=null;ok=true;}else{
    if(this.undoPending)throw Error('UNDO_PENDING');
    if(!r||this.players[r.actor]!==uid)throw Error('NOT_YOUR_DECISION');
    if(!['answer','loss','previewBlock'].includes(command?.kind))throw Error('UNSUPPORTED_REMOTE_COMMAND');
    if((['answer','previewBlock'].includes(command.kind)?command.answer?.actor:command.actor)!==r.actor)throw Error('WRONG_SEAT');
-   if(command.kind==='previewBlock'){if(r.kind!=='block'||!H.validate(r,command.answer).ok)throw Error('INVALID_PREVIEW');const a=command.answer;if(a.matchId!==r.matchId||a.requestId!==r.requestId||a.epoch!==r.epoch)throw Error('STALE_PREVIEW');preview={requestId:r.requestId,value:copy(a.value),ids:this.match.previewBlockSkills(a.value)};}else this.match.command(command);ok=true;}
+   if(command.kind==='previewBlock'){if(r.kind!=='block'||!H.validate(r,command.answer).ok)throw Error('INVALID_PREVIEW');const a=command.answer;if(a.matchId!==r.matchId||a.requestId!==r.requestId||a.epoch!==r.epoch)throw Error('STALE_PREVIEW');preview={requestId:r.requestId,value:copy(a.value),ids:this.match.previewBlockSkills(a.value)};}
+   else if(r.requestId.includes(':opening:')){if(command.kind!=='answer'||!H.validate(r,command.answer).ok)throw Error('INVALID_OR_STALE_ANSWER');this.openingPrecommit={actor:r.actor,value:copy(command.answer.value)};}
+   else{this.match.command(this._lateOpeningAnswer(r,command.answer)?{kind:'answer',answer:H.makeAnswer(r,command.answer.value)}:command);this._applyOpeningPrecommit();}ok=true;}
   }catch(e){error=String(e.message).slice(0,180);}
   const receipt={cmdId,uid,ok,error,...(preview?{preview}:{}),command:copy(command||null),decisionIndex:this.match._m.decisionIndex};this.log[cmdId]=receipt;return copy(receipt);
  }
  aiCommand(){if(this.undoPending)return null;const r=this.match.request(0)||this.match.request(1);return r&&this.players[r.actor]==='AI'?{kind:'answer',answer:AI.answer(this.match,r)}:null;}
- checkpoint(){return {schema:1,...copy(this.config),undoPending:copy(this.undoPending),players:[...this.players],epoch:this.match.epoch,snapshot:this.match.snapshot()};}
+ checkpoint(){return {schema:1,...copy(this.config),undoPending:copy(this.undoPending),openingPrecommit:copy(this.openingPrecommit),players:[...this.players],epoch:this.match.epoch,snapshot:this.match.snapshot()};}
  views(term,revision){const out={},r=this.match.request(0)||this.match.request(1);for(let actor=0;actor<2;actor++)if(this.players[actor]!=='AI'){
   const uid=this.players[actor],last=Object.values(this.log).filter(x=>x.uid===uid).at(-1);
-  out[uid]=JSON.stringify({term,revision,actor,epoch:this.match.epoch,pendingActor:r?.actor??null,undo:{canTurnRequest:this._canTurnUndo(actor),canRequest:!this.undoPending&&this.match._m.phase!=='finished'&&this._undoIndex(actor)>=0,pending:this.undoPending?{id:this.undoPending.id,byActor:this.undoPending.byActor,expiresAt:this.undoPending.expiresAt,target:copy(this.undoPending.target)}:null},view:this.match.view(actor),receipt:last?{cmdId:last.cmdId,ok:last.ok,error:last.error,...(last.preview?{preview:last.preview}:{})}:null});
+  const view=this.match.view(actor),opening=this._openingRequest(actor);if(opening)view.request=opening;
+  out[uid]=JSON.stringify({term,revision,actor,epoch:this.match.epoch,pendingActor:opening?actor:r?.actor??null,undo:{canTurnRequest:this._canTurnUndo(actor),canRequest:!this.undoPending&&this.match._m.phase!=='finished'&&this._undoIndex(actor)>=0,pending:this.undoPending?{id:this.undoPending.id,byActor:this.undoPending.byActor,expiresAt:this.undoPending.expiresAt,target:copy(this.undoPending.target)}:null},view,receipt:last?{cmdId:last.cmdId,ok:last.ok,error:last.error,...(last.preview?{preview:last.preview}:{})}:null});
  }return out;}
  spectatorView(term,revision){
   const a=this.match.view(0),b=this.match.view(1);a.request=null;
@@ -1752,7 +1774,7 @@ function patch(previous,next){const out={};for(const k of Object.keys(next))if(k
 function apply(previous,delta){const next=copy(previous||{players:[{},{}]});for(const [k,v]of Object.entries(delta)){if(k==='players'){for(const [p,d]of Object.entries(v))Object.assign(next.players[+p],copy(d));}else next[k]=copy(v);}return next;}
 function build(config,match,{id=crypto.randomUUID().replaceAll('-',''),createdAt=Date.now()}={}){
  if(match._m.phase!=='finished')throw Error('REPLAY_NOT_FINISHED');
- const options={seed:config.seed>>>0,decks:copy(config.decks),mode:config.mode||'strict',wantsAck:copy(match._m.wantsAck),interactiveDraws:!!config.interactiveDraws,openingCoin:!!config.openingCoin},m=new Match({id:'anonymous-replay',...options});
+ const options={seed:config.seed>>>0,decks:copy(config.decks),mode:config.mode||'strict',wantsAck:copy(match._m.wantsAck),interactiveDraws:!!config.interactiveDraws,openingCoin:!!config.openingCoin,...(config.simultaneousMulligan?{simultaneousMulligan:true}:{})},m=new Match({id:'anonymous-replay',...options});
  const cards=Object.fromEntries(Object.values(m.snapshot().cards).map(c=>[c.id,c.cardNo]));const frames=[{step:0,patch:patch(null,picture(m)),logs:[]}],commands=[];let previous=picture(m),logAt=0;
  for(const e of match._m.history){const r=m.request(0)||m.request(1),command={actor:e.actor,kind:e.kind,value:copy(e.value)};if(e.kind==='surrender')m.command({kind:'surrender',actor:e.actor,matchId:m._m.id,epoch:m.epoch});else{if(!r||r.actor!==e.actor)throw Error('REPLAY_DIVERGED');if(e.kind==='loss'||e.kind==='manual')m.command({kind:e.kind,actor:r.actor,matchId:r.matchId,requestId:r.requestId,epoch:r.epoch,...(e.kind==='manual'?{action:copy(e.value)}:{})});else{if(r.kind!==e.kind)throw Error('REPLAY_DIVERGED');m.command({kind:'answer',answer:H.makeAnswer(r,e.value)});}}commands.push(command);const next=picture(m),logs=m._kernel.state.publicLog.slice(logAt).map(cleanLog);logAt=m._kernel.state.publicLog.length;frames.push({step:commands.length,patch:patch(previous,next),logs});previous=next;}
  if(!same(picture(match),previous)||!same(match.snapshot().rng,m.snapshot().rng))throw Error('REPLAY_RESULT_MISMATCH');
@@ -1762,7 +1784,7 @@ function validate(r){
  if(!r||r.format!=='break.public-replay'||r.version!==1||!/^[a-f0-9]{32}$/.test(r.id)||!Number.isFinite(r.createdAt)||!Array.isArray(r.frames)||r.frames.length<2||r.frames.length>6000||r.commands?.length!==r.frames.length-1||!Array.isArray(r.options?.decks)||r.options.decks.length!==2||r.options.decks.some(d=>d.length!==40)||![0,1].includes(r.result?.winner))throw Error('無效的回放資料');
  const allowed=new Set(['format','version','id','createdAt','rules','options','cards','commands','frames','result']);if(Object.keys(r).some(k=>!allowed.has(k))||JSON.stringify(r).length>MAX)throw Error('回放資料過大或含未支援欄位');
  for(let i=0;i<r.frames.length;i++){const f=r.frames[i];if(f.step!==i||!f.patch||!Array.isArray(f.logs))throw Error('無效的回放步驟');for(const [k,v]of Object.entries(f.patch)){if(k==='players'){for(const [p,d]of Object.entries(v)){if(!['0','1'].includes(p)||Object.keys(d).some(k=>!['hand','deck','sets','court','event','drop'].includes(k)))throw Error('無效玩家資料');}}else if(!['rally','turn','phase','flow','actor','server','winner','ball'].includes(k))throw Error('無效牌桌資料');}}
- if(!r.cards||Object.keys(r.cards).length!==80||Object.entries(r.cards).some(([id,no])=>!/^c[0-9]+$/.test(id)||!CL.card(no))||r.options.decks.some(d=>d.some(no=>!CL.card(no)))||!Number.isSafeInteger(r.options.seed)||r.options.seed<0||r.options.seed>4294967295||!['strict','numeric'].includes(r.options.mode)||Object.keys(r.options).some(k=>!['seed','decks','mode','wantsAck','interactiveDraws','openingCoin'].includes(k)))throw Error('無效牌組資料');
+ if(!r.cards||Object.keys(r.cards).length!==80||Object.entries(r.cards).some(([id,no])=>!/^c[0-9]+$/.test(id)||!CL.card(no))||r.options.decks.some(d=>d.some(no=>!CL.card(no)))||!Number.isSafeInteger(r.options.seed)||r.options.seed<0||r.options.seed>4294967295||!['strict','numeric'].includes(r.options.mode)||Object.keys(r.options).some(k=>!['seed','decks','mode','wantsAck','interactiveDraws','openingCoin','simultaneousMulligan'].includes(k))||r.options.simultaneousMulligan!==undefined&&r.options.simultaneousMulligan!==true)throw Error('無效牌組資料');
  const known=id=>typeof id==='string'&&Object.hasOwn(r.cards,id),ids=a=>Array.isArray(a)&&a.length<=40&&a.every(known);let state=null;
  for(const f of r.frames){state=apply(state,f.patch);if(![null,0,1].includes(state.winner)||!Number.isSafeInteger(state.rally)||state.rally<0)throw Error('無效對局資料');const seen=new Set();for(const p of state.players){if(!ids(p.hand)||!ids(p.event)||!ids(p.drop)||!Number.isSafeInteger(p.deck)||p.deck<0||!Number.isSafeInteger(p.sets)||p.sets<0||!Array.isArray(p.court)||p.court.length>7)throw Error('無效區域資料');const face=[...p.hand,...p.event,...p.drop];for(const c of p.court){if(!known(c.id)||!ids(c.guts)||!['serve','receive','toss','attack','center_blocker','side_blocker'].includes(c.role)||!c.parameters||Object.values(c.parameters).some(v=>v!=='dash'&&!Number.isFinite(v)))throw Error('無效場上卡片');face.push(c.id,...c.guts);}if(face.length+p.deck+p.sets!==40)throw Error('卡片總數不一致');for(const id of face){if(seen.has(id))throw Error('卡片重複');seen.add(id);}}}
  if(state.winner!==r.result.winner||state.rally!==r.result.rallies||state.flow!=='finished')throw Error('回放結果不一致');
