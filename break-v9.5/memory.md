@@ -2062,3 +2062,4 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 以上六張已合併成單次分組選牌，介面顯示「各區選幾張」，確認前與核心結算時都檢查每組張數。AI 的回答、技能可用性試算及事件預覽也改用合法分組；舊對局仍沿用逐張決策。實卡測試逐一覆蓋四張多區 Guts 費用、兩張雙側交換，以及錯選同區時完整回滾。
 - 全牌庫掃描另找到 15 張多張牌庫檢視／放回卡與 4 張同區或不同名的雙 Guts 回收卡，都已由前一部分的通用修改涵蓋；`move_result` 的 3 張牌實際只回傳 1 張，不需批次改動。
 - 最終驗證通過：`python3 build.py`、`node rules/multi-card-choice.test.js`、`node host-choice.test.js`、`node rules/payment-presentation.test.js`、`node rules/room-authority.test.js`、`node rules/replay.test.js`、`node rules/solo-save.test.js`、`node rules/match.test.js`、`node fuzz.js`（3,000 場）、`node test.js 300`（六組各 300 場）、生成程式語法及 `git diff --check`。前一提交的 `retrieve-node-tests`、`deck-module.test` 也通過。
+- 已推送 `acab19a`、`b392e7d` 至 GitHub `master`，Firebase 僅部署 `hosting:haikyuu-playmat`，未改資料庫。正式 `/`、`/break-v9.5/`、`/break-v9.5/index.html` SHA256 與本機均為 `0b7ff6f4383cc8e5215eb596193e77b982e81f9db3bc611f8de66bf7f30e7c53`；`pilot-runtime.js` 均為 `f5e27e2a3de44e0031ee31c04865069ebe3726dd8a2fcd4af2d5cdffdb406923`。
