@@ -4,6 +4,8 @@ const {LocalSession}=require('./local-session');
 const H=require('../host-choice'),AI=require('../match-ai');
 const short=c=>c.replace(/^HV-?/,'');
 const copy=x=>JSON.parse(JSON.stringify(x));
+const PRE_BATCH_FINGERPRINT='003b5836b2e4e8f0ef36bdad559eee5ee35ef2ed56ec2b254d9b07a6ffda13bf';
+function rewriteFingerprint(state,value){state.fingerprint=value;state.match.catalogFingerprint=value;state.match.rulesVersion=value;if(state.match.continuation?.baseline)rewriteFingerprint(state.match.continuation.baseline,value);}
 function checkpointStamp(state){let n=2166136261;const json=JSON.stringify(state,(key,value)=>['epoch','requestId','uiPresentation','lastTurnParameters'].includes(key)?undefined:value);for(let i=0;i<json.length;i++){n^=json.charCodeAt(i);n=Math.imul(n,16777619);}return (n>>>0).toString(16);}
 const fields={srv:'serve',blk:'block',rcv:'receive',tos:'toss',atk:'attack'};
 function boardView(view,deckKeys){
@@ -33,7 +35,9 @@ class TableSession {
    if(e.kind==='manual'||e.kind==='loss')s.local.command({kind:e.kind,matchId:r.matchId,requestId:r.requestId,epoch:r.epoch,actor:r.actor,...(e.kind==='manual'?{action:copy(e.value)}:{})});
    else{if(r.kind!==e.kind)throw Error('SOLO_REPLAY_DIVERGED');s.local.command({kind:'answer',answer:H.makeAnswer(r,e.value)});}
   }
-  if(checkpointStamp(s.match.snapshot())!==record.stamp||record.noticeIndex<0||record.noticeIndex>s.match._m.notices.length)throw Error('SOLO_SAVE_MISMATCH');
+  const state=s.match.snapshot(),legacy=record.base?.fingerprint===PRE_BATCH_FINGERPRINT;
+  if(legacy)rewriteFingerprint(state,PRE_BATCH_FINGERPRINT);
+  if(checkpointStamp(state)!==record.stamp||record.noticeIndex<0||record.noticeIndex>s.match._m.notices.length)throw Error('SOLO_SAVE_MISMATCH');
   s.noticeIndex=record.noticeIndex;return s;
  }
  board(){return boardView(this.match.view(0),this.deckKeys);}

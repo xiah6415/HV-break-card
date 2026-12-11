@@ -45,6 +45,16 @@ function checkEnvelope(req, answer) {
 
 // 有效名：卡片可見印刷資訊的名稱；沒有時退回 label
 const effName = o => (o && o.card && (o.card.effectiveName || o.card.name)) || (o && o.label) || '';
+function groupConstraintError(req,values){
+  const c=req.context?.groupConstraints;if(!c||values.length<2)return null;
+  const byValue=new Map(req.options.map(o=>[JSON.stringify(o.value),o.card]));
+  const cards=values.map(v=>byValue.get(JSON.stringify(v)));
+  if(cards.some(card=>!card))return '找不到所選卡片';
+  if(c.single_area&&new Set(cards.map(card=>card.zone)).size>1)return '請選同一區域的卡片';
+  if(c.distinct_names&&new Set(cards.map(card=>card.effectiveName||card.name)).size!==cards.length)return '請選不同名稱的卡片';
+  if(c.shared_affiliation&&!cards[0].affiliationTags?.some(tag=>cards.every(card=>card.affiliationTags?.includes(tag))))return '請選同一隊伍的卡片';
+  return null;
+}
 
 function distinctEntryNames(options) {
   const groups=options.map(o=>o?.card?.entryNames||[effName(o)]);
@@ -76,6 +86,7 @@ function checkValue(req, value) {
       }
       if (value.length < input.min) return fail(`至少要選 ${input.min} 張`);
       if (value.length > input.max) return fail(`最多只能選 ${input.max} 張`);
+      const groupError=groupConstraintError(req,value);if(groupError)return fail(groupError);
       return OK;
     }
     case 'block': {
@@ -135,6 +146,7 @@ function toggle(req, sel, optionValue) {
     if (!distinctEntryNames([...sel.picked.map(v=>req.options.find(x=>same(x.value,v))),o])) return { ...sel, error: '攔網不能派同名角色：' + n };
   }
   const picked = [...sel.picked, optionValue];
+  if(t==='cards'){const groupError=groupConstraintError(req,picked);if(groupError)return {...sel,error:groupError};}
   return { ...sel, picked, center: t === 'block' && sel.center === null ? optionValue : sel.center, error: null };
 }
 function setCenter(req, sel, optionValue) {
@@ -183,6 +195,11 @@ function aiValue(req) {
     }
     case 'cards': {
       if (kind === 'mulligan') return input.min ? options.slice(0, input.min).map(o => o.value) : [];
+      if(req.context?.groupConstraints){
+        const chosen=[];
+        for(const o of options){if(chosen.length===input.min)break;const candidate=[...chosen,o.value];if(!groupConstraintError(req,candidate))chosen.push(o.value);}
+        return chosen;
+      }
       return options.slice(0, input.min).map(o => o.value);
     }
     case 'block': {

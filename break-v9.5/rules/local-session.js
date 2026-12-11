@@ -2,7 +2,7 @@
 'use strict';
 const {Match}=require('./match');
 class LocalSession {
- constructor(options={},localPlayer=0){if(![0,1].includes(localPlayer))throw Error('Unknown local player');this.match=new Match(options);this.localPlayer=localPlayer;this.entries=[];}
+ constructor(options={},localPlayer=0){if(![0,1].includes(localPlayer))throw Error('Unknown local player');this.match=new Match({multiSelectV2:true,...options});this.localPlayer=localPlayer;this.entries=[];}
  command(command){const before=this.match.snapshot(),actor=command.kind==='answer'?command.answer.actor:command.actor;const result=this.match.command(command);
   if(actor===this.localPlayer)this.entries.push({before,actor,kind:command.kind==='answer'?before.match.pending.kind:command.kind});
   const now=this.match.snapshot();this.entries=this.entries.filter(e=>now.match.phase==='setup'?e.before.match.phase==='setup':now.match.phase==='rally'&&now.turn.player===this.localPlayer&&e.before.match.phase==='rally'&&e.before.turn.id===now.turn.id&&e.before.turn.player===this.localPlayer);return result;

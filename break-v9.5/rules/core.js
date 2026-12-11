@@ -231,6 +231,7 @@ class Kernel {
   _selection(ids,n,ctx,kind,player=ctx.controller,extra={}) {
     const chosen=this._decide(kind,ctx,ids,{count:n,player,...extra});
     legal(Array.isArray(chosen) && chosen.length===n && new Set(chosen).size===n && chosen.every(id=>ids.includes(id)),'Invalid physical-card selection');
+    if(extra.groupConstraints)legal(this._retrieveCompatible(chosen,extra.groupConstraints),'Invalid physical-card group');
     return chosen;
   }
   _targets(node,ctx) {
@@ -386,7 +387,10 @@ class Kernel {
       if (node.count_mode==='upto') { n=this._decide('move_count',ctx,Array.from({length:n+1},(_,i)=>i),{player:chooser,selectionAction:node.kind}); legal(Number.isInteger(n) && n>=0 && n<=Math.min(node.count,maximum),'Invalid move count'); }
     }
     let chosen=[];
-    if(constraints){
+    if(constraints&&this.state.match?.multiSelectV2){
+      const options=ids.filter(id=>this._retrieveCompletions(ids.filter(other=>other!==id),n,constraints,[id]));
+      chosen=n?this._selection(options,n,ctx,'move_cards',chooser,{destination:dest,groupConstraints:constraints}):[];
+    }else if(constraints){
       // Reuse existing single-card requests. Only offer choices which can still
       // complete the whole legal group; no card moves until all are selected.
       while(chosen.length<n){
@@ -438,8 +442,10 @@ class Kernel {
         const max=n;n=this._decide('move_count',ctx,Array.from({length:max+1},(_,i)=>i),{player});
         legal(Number.isInteger(n)&&n>=0&&n<=max,'Invalid deck selection count');
       }
-      const chosen=[];
-      for(let i=0;i<n;i++){
+      const chosen=this.state.match?.multiSelectV2
+        ? n?(automaticSingle&&options.length===1?[options[0]]:this._selection(options,n,ctx,'move_cards',player,{destination:node.actor+'.hand'})):[]
+        : [];
+      if(!this.state.match?.multiSelectV2)for(let i=0;i<n;i++){
         const id=automaticSingle&&options.length===1?options[0]:this._selection(options.filter(id=>!chosen.includes(id)),1,ctx,'move_cards',player,{destination:node.actor+'.hand'})[0];
         chosen.push(id);
       }
@@ -459,8 +465,10 @@ class Kernel {
       legal(['deck_top','deck_bottom'].includes(destination),'Invalid remainder destination');
     }
     need(['deck_top','deck_bottom','choose_deck_top_or_bottom'].includes(destination)&&node.remainder.order==='chooser','Unsupported remainder placement');
-    const ordered=automaticSingle&&remaining.length===1?[...remaining]:[];
-    while(ordered.length<remaining.length){
+    const ordered=this.state.match?.multiSelectV2&&remaining.length>1
+      ? this._selection(remaining,remaining.length,ctx,'move_cards',player,{destination:node.actor+'.'+destination,ordering:true})
+      : automaticSingle&&remaining.length===1?[...remaining]:[];
+    if(!this.state.match?.multiSelectV2||remaining.length===1&&!automaticSingle)while(ordered.length<remaining.length){
       const options=remaining.filter(id=>!ordered.includes(id));
       ordered.push(this._selection(options,1,ctx,'move_cards',player,{destination:node.actor+'.'+destination,ordering:true})[0]);
     }
@@ -749,7 +757,8 @@ class Kernel {
       }
       case 'move_result': {
         const ids=[...new Set(ctx.bind[node.result]||[])].filter(id=>this.state.cards[id]&&this.card(id).zone===this.card(id).owner+'.deck'),ordered=[];
-        while(ordered.length<ids.length){const remaining=ids.filter(id=>!ordered.includes(id));ordered.push(remaining.length===1?remaining[0]:this._selection(remaining,1,ctx,'move_cards',ctx.controller,{destination:node.destination,ordering:true})[0]);}
+        if(this.state.match?.multiSelectV2&&ids.length>1)ordered.push(...this._selection(ids,ids.length,ctx,'move_cards',ctx.controller,{destination:node.destination,ordering:true}));
+        else while(ordered.length<ids.length){const remaining=ids.filter(id=>!ordered.includes(id));ordered.push(remaining.length===1?remaining[0]:this._selection(remaining,1,ctx,'move_cards',ctx.controller,{destination:node.destination,ordering:true})[0]);}
         for(const id of ids){const deck=this.zone(this.card(id).owner,'deck');deck.splice(deck.indexOf(id),1);}
         for(const id of ordered){const c=this.card(id);this.zone(c.owner,'deck').unshift(id);}
         ctx.bind.moved=ordered;

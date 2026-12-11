@@ -2044,3 +2044,12 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 暫存選擇納入房間 checkpoint，接手後仍有效；開場 Undo 清除暫存。新回放記錄開場模式以便重建；既有房間及舊回放沿用原流程。
 - 驗證：雙方任一提交順序、線上會話收到雙方選擇、重連、舊答覆拒絕、網路競態、匿名回放、開場 Undo；多人房、觀戰、線上會話及回放回歸通過。`python3 build.py`、`node fuzz.js`（3,000 局）、`node test.js 300`（六組各 300 局）、`node rules/match.test.js`、生成程式語法及 `git diff --check` 通過。
 - 提交 `239444b` 已推送 GitHub `master`；Firebase Hosting 僅發布 `hosting:haikyuu-playmat`，未變更資料庫規則。正式站兩網域的 `index.html` SHA256 都是 `08f19230709a0158e400ce75c874506bead02a50ff802e57877e1c2ee7100e81`，`pilot-runtime.js` 都是 `bd4c25e316b6083a821f8fbe56cfbce25fba773773a804cb83295faa7aa6b979`，與本地建置完全一致。
+
+## 多張選牌一次確認與放回順序提示（2026-12-12，計畫）
+- 將 HV-D02-012 等事件的多張檢視／放回選擇，以及 HV-P03-088 等帶同區、不同名條件的多張回收，改成同一畫面選齊後一次確認。
+- 已選的放回牌依點選順序顯示 1、2、3，並補上明確的順序文字提示；選牌時仍需保持原有效果條件、張數、牌庫順序及回放／Undo 相容性。針對實際卡片流程與相關核心、介面測試驗證後建置並發布。
+
+## 多張選牌一次確認與放回順序提示（2026-12-12，結果）
+- 新開的單人／多人對局，對 HV-D02-012 等檢視牌庫後的多張放回，以及 HV-P03-088 等帶同區、不同名或相同隊伍條件的多張 Guts 回收，改為一次選齊再確認。放回順序依點選次序顯示 1、2、3；介面同時提示限制條件與目的地。核心仍逐一驗證張數、實體卡與整組限制，並保留既有牌庫底順序語意。
+- 新對局在 Match 狀態啟用 `multiSelectV2`；舊對局、舊回放維持原決策格式。舊版規則指紋 `003b5836…ffda13bf` 的單人存檔和多人房快照，在卡片資料未變的前提下轉換為新版指紋後續局；測試涵蓋待答流程、單人恢復與舊房操作。新回放記錄此選牌模式。
+- `rules/multi-card-choice.test.js` 覆蓋實卡選擇、順序、非法組合回滾、介面 1／2／3 徽章、AI 回答、Host 請求與舊／新存檔。通過 `python3 build.py`、`node rules/multi-card-choice.test.js`、`node rules/retrieve-node-tests.js`、`node rules/deck-module.test.js`、`node rules/room-authority.test.js`、`node rules/replay.test.js`、`node rules/solo-save.test.js`、`node rules/simultaneous-mulligan.test.js`、`node host-choice.test.js`、`node rules/match.test.js`、`node fuzz.js`（3,000 場）、`node test.js 300` 與 `git diff --check`。
