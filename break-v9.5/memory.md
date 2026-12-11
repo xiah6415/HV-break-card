@@ -2053,3 +2053,12 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 新開的單人／多人對局，對 HV-D02-012 等檢視牌庫後的多張放回，以及 HV-P03-088 等帶同區、不同名或相同隊伍條件的多張 Guts 回收，改為一次選齊再確認。放回順序依點選次序顯示 1、2、3；介面同時提示限制條件與目的地。核心仍逐一驗證張數、實體卡與整組限制，並保留既有牌庫底順序語意。
 - 新對局在 Match 狀態啟用 `multiSelectV2`；舊對局、舊回放維持原決策格式。舊版規則指紋 `003b5836…ffda13bf` 的單人存檔和多人房快照，在卡片資料未變的前提下轉換為新版指紋後續局；測試涵蓋待答流程、單人恢復與舊房操作。新回放記錄此選牌模式。
 - `rules/multi-card-choice.test.js` 覆蓋實卡選擇、順序、非法組合回滾、介面 1／2／3 徽章、AI 回答、Host 請求與舊／新存檔。通過 `python3 build.py`、`node rules/multi-card-choice.test.js`、`node rules/retrieve-node-tests.js`、`node rules/deck-module.test.js`、`node rules/room-authority.test.js`、`node rules/replay.test.js`、`node rules/solo-save.test.js`、`node rules/simultaneous-mulligan.test.js`、`node host-choice.test.js`、`node rules/match.test.js`、`node fuzz.js`（3,000 場）、`node test.js 300` 與 `git diff --check`。
+
+## 其他逐張確認效果盤點（2026-12-12，計畫）
+- 逐張選擇還出現在 HV-P03-073、HV-P03-080、HV-P04-002、HV-P04-044 的多區域 Guts 費用，以及 HV-P03-083、HV-P04-064 的兩側交換。新對局改為一個選牌請求，保留每區指定張數與兩側來源；舊對局維持原流程。
+- 新增實卡和 Host／UI 測試，再建置與驗證；前一版提交 `acab19a` 尚未推送或部署。
+
+## 其他逐張確認效果盤點（2026-12-12，結果）
+- 以上六張已合併成單次分組選牌，介面顯示「各區選幾張」，確認前與核心結算時都檢查每組張數。AI 的回答、技能可用性試算及事件預覽也改用合法分組；舊對局仍沿用逐張決策。實卡測試逐一覆蓋四張多區 Guts 費用、兩張雙側交換，以及錯選同區時完整回滾。
+- 全牌庫掃描另找到 15 張多張牌庫檢視／放回卡與 4 張同區或不同名的雙 Guts 回收卡，都已由前一部分的通用修改涵蓋；`move_result` 的 3 張牌實際只回傳 1 張，不需批次改動。
+- 最終驗證通過：`python3 build.py`、`node rules/multi-card-choice.test.js`、`node host-choice.test.js`、`node rules/payment-presentation.test.js`、`node rules/room-authority.test.js`、`node rules/replay.test.js`、`node rules/solo-save.test.js`、`node rules/match.test.js`、`node fuzz.js`（3,000 場）、`node test.js 300`（六組各 300 場）、生成程式語法及 `git diff --check`。前一提交的 `retrieve-node-tests`、`deck-module.test` 也通過。

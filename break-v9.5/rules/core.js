@@ -232,6 +232,7 @@ class Kernel {
     const chosen=this._decide(kind,ctx,ids,{count:n,player,...extra});
     legal(Array.isArray(chosen) && chosen.length===n && new Set(chosen).size===n && chosen.every(id=>ids.includes(id)),'Invalid physical-card selection');
     if(extra.groupConstraints)legal(this._retrieveCompatible(chosen,extra.groupConstraints),'Invalid physical-card group');
+    if(extra.groupChoices)legal(extra.groupChoices.every(group=>chosen.filter(id=>group.ids.includes(id)).length===group.count),'Invalid physical-card group count');
     return chosen;
   }
   _targets(node,ctx) {
@@ -681,7 +682,15 @@ class Kernel {
         if(!a.length||!b.length||toHand.some(Boolean)&&!this._handAllowed(player,ctx)){ctx.bind[node.bind||'exchanged']=[];return false;}
         const n=this._decide('move_count',ctx,[0,1],{player,selectionAction:'exchange'});legal(n===0||n===1,'Invalid exchange count');
         if(!n){ctx.bind[node.bind||'exchanged']=[];return false;}
-        const x=this._selection(a,1,ctx,'move_cards',player,{destination:'self.'+node.sides[1].zone,selectionAction:'exchange'})[0],y=this._selection(b,1,ctx,'move_cards',player,{destination:'self.'+node.sides[0].zone,selectionAction:'exchange'})[0];
+        let x,y;
+        if(this.state.match?.multiSelectV2){
+          const groups=node.sides.map((side,i)=>({ids:i===0?a:b,count:1,label:'self.'+side.zone}));
+          const picked=this._selection([...a,...b],2,ctx,'move_cards',player,{selectionAction:'exchange',groupChoices:groups});
+          x=picked.find(id=>a.includes(id));y=picked.find(id=>b.includes(id));
+        }else{
+          x=this._selection(a,1,ctx,'move_cards',player,{destination:'self.'+node.sides[1].zone,selectionAction:'exchange'})[0];
+          y=this._selection(b,1,ctx,'move_cards',player,{destination:'self.'+node.sides[0].zone,selectionAction:'exchange'})[0];
+        }
         const place=(id,zone)=>{const area=zone.split('.')[0];if(zone==='hand'){this._move(id,player,'hand',ctx);this._emit({type:'hand_added',player,card:id,operation:'add_hand'});}else{legal(zone.endsWith('.guts')&&COURT.includes(area),'Unsupported exchange zone '+zone);this._move(id,player,area,ctx,'effect',true);}};
         place(x,node.sides[1].zone);place(y,node.sides[0].zone);
         ctx.bind[node.bind||'exchanged']=[x,y];return true;
@@ -703,7 +712,11 @@ class Kernel {
       case 'pay_guts': { if(node.areas==='source_area'&&!this.current(ctx.source))throw new Unpayable();const areas=node.areas==='court'?COURT:node.areas==='source_area'?[this.card(ctx.source.id).zone.split('.')[1].startsWith('side:')?'block':this.card(ctx.source.id).zone.split('.')[1]]:node.areas;
         if(node.count_mode==='exact_each'){
           if(areas.some(a=>this.zone(ctx.controller,a).length-1<node.count_each))throw new Unpayable();
-          const paid=[];for(const area of areas){const ids=this.zone(ctx.controller,area).slice(0,-1);paid.push(...this._selection(ids,node.count_each,ctx,'guts',ctx.controller,{area}));}
+          const paid=[];
+          if(this.state.match?.multiSelectV2){
+            const groups=areas.map(area=>({ids:this.zone(ctx.controller,area).slice(0,-1),count:node.count_each,label:'self.'+area+'.guts'}));
+            paid.push(...this._selection(groups.flatMap(g=>g.ids),groups.length*node.count_each,ctx,'guts',ctx.controller,{groupChoices:groups}));
+          }else for(const area of areas){const ids=this.zone(ctx.controller,area).slice(0,-1);paid.push(...this._selection(ids,node.count_each,ctx,'guts',ctx.controller,{area}));}
           for(const id of paid)this._move(id,this.card(id).owner,'drop',ctx);
           ctx.bind[node.bind]=paid;ctx.paid.push(...paid);return paid.length>0;
         }

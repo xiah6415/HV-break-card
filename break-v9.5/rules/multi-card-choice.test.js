@@ -4,6 +4,7 @@ const catalog=require('./data/cards.json');
 const F=require('./frequent-node-tests');
 const T=require('./node-module-tests');
 const H=require('../host-choice');
+const AI=require('../match-ai');
 const UI=require('../choice-ui');
 const {LocalSession}=require('./local-session');
 const {Match}=require('./match');
@@ -14,6 +15,7 @@ const OLD='003b5836b2e4e8f0ef36bdad559eee5ee35ef2ed56ec2b254d9b07a6ffda13bf';
 const oldFingerprint=s=>{s.fingerprint=OLD;s.match.catalogFingerprint=OLD;s.match.rulesVersion=OLD;delete s.match.multiSelectV2;if(s.match.continuation?.baseline)oldFingerprint(s.match.continuation.baseline);return s;};
 function stamp(state){let n=2166136261;const json=JSON.stringify(state,(key,value)=>['epoch','requestId','uiPresentation','lastTurnParameters'].includes(key)?undefined:value);for(let i=0;i<json.length;i++){n^=json.charCodeAt(i);n=Math.imul(n,16777619);}return (n>>>0).toString(16);}
 const program=no=>catalog.cards.find(c=>c.card_no===no).profiles[0].program;
+function nodeOf(no,kind){let found;const visit=x=>{if(!x||typeof x!=='object'||found)return;if(x.kind===kind){found=x;return;}for(const v of Object.values(x))visit(v);};visit(program(no));assert(found,no+' '+kind);return found;}
 
 // Physical Attack: all three viewed cards are placed at the deck bottom in
 // one ordered answer. The first clicked card is drawn first from that group.
@@ -51,6 +53,48 @@ function guts(){
 }
 
 // Host/UI receives group rules and preserves click order before one submit.
+// Multi-area Guts cost and two-sided exchange are also one grouped answer.
+for(const no of ['HV-P03-073','HV-P03-080','HV-P04-002','HV-P04-044']){
+ const node=nodeOf(no,'pay_guts'),k=F.game(catalog);k.state.match={multiSelectV2:true};
+ for(const area of node.areas)for(let i=0;i<=node.count_each;i++)k.addCard('HV-D01-009',0,area);
+ const requests=[];k.choose=r=>{requests.push(r);return r.groupChoices.flatMap(g=>g.ids.slice(0,g.count));};k.resolveProgram(node,0);
+ assert.equal(requests.length,1,no);assert.equal(requests[0].count,node.areas.length*node.count_each,no);
+ assert.equal(k.zone(0,'drop').length,node.areas.length*node.count_each,no);
+}
+for(const no of ['HV-P03-083','HV-P04-064']){
+ const node=nodeOf(no,'exchange'),k=F.game(catalog);k.state.match={multiSelectV2:true};
+ for(const side of node.sides){const area=side.zone.split('.')[0],id=k.addCard('HV-D01-009',0,area);
+  k.card(id).printed.affiliation_tags=[...side.filters.tags];if(side.zone.endsWith('.guts'))k.addCard('HV-D01-009',0,area);
+ }
+ const requests=[];k.choose=r=>{requests.push(r);return r.kind==='move_count'?1:r.groupChoices.map(g=>g.ids[0]).reverse();};
+ k.resolveProgram(node,0);assert.equal(requests.length,2,no);assert.equal(requests[1].count,2,no);
+ assert.deepEqual(requests[1].groupChoices.map(g=>g.count),[1,1],no);
+}
+{
+ const node=nodeOf('HV-P04-002','pay_guts'),k=F.game(catalog),areas=['toss','attack'];k.state.match={multiSelectV2:true};
+ for(const area of areas)for(let i=0;i<3;i++)k.addCard('HV-D01-009',0,area);
+ const requests=[];k.choose=r=>{requests.push(r);return r.groupChoices.flatMap(g=>g.ids.slice(0,g.count));};
+ k.resolveProgram(node,0);
+ assert.equal(requests.length,1);assert.equal(requests[0].count,4);assert.deepEqual(requests[0].groupChoices.map(g=>g.count),[2,2]);
+ assert.equal(k.zone(0,'drop').length,4);assert.equal(k.zone(0,'toss').length,1);assert.equal(k.zone(0,'attack').length,1);
+}
+{
+ const node=nodeOf('HV-P03-083','exchange'),k=F.game(catalog);k.state.match={multiSelectV2:true};
+ const add=area=>{const id=k.addCard('HV-D01-009',0,area);k.card(id).printed.affiliation_tags=['ユース'];return id;};
+ const receive=add('receive'),attack=add('attack');add('receive');add('attack');
+ const requests=[];k.choose=r=>{requests.push(r);return r.kind==='move_count'?1:[attack,receive];};
+ k.resolveProgram(node,0);assert.equal(requests.length,2);assert.equal(requests[1].count,2);
+ assert.deepEqual(requests[1].groupChoices.map(g=>g.count),[1,1]);
+ assert(k.zone(0,'attack').includes(receive));assert(k.zone(0,'receive').includes(attack));
+}
+{
+ const node=nodeOf('HV-P03-083','exchange'),k=F.game(catalog);k.state.match={multiSelectV2:true};
+ const add=area=>{const id=k.addCard('HV-D01-009',0,area);k.card(id).printed.affiliation_tags=['ユース'];return id;};
+ const a=add('receive'),b=add('receive');add('receive');add('attack');add('attack');
+ const before=k.snapshot();k.choose=r=>r.kind==='move_count'?1:[a,b];
+ assert.throws(()=>k.resolveProgram(node,0),/Invalid physical-card group count/);
+ assert.deepEqual(k.snapshot(),before);
+}
 {
  const req={protocol:'break.host.v1',matchId:'test',requestId:'test:1',epoch:1,revision:0,decisionIndex:0,actor:0,origin:'kernel',kind:'move_cards',prompt:'選擇',input:{type:'cards',min:2,max:2,ordered:false},options:[
   {id:'a',value:'a',label:'研磨',card:{cardNo:'HV-D01-009',zone:'0.receive',effectiveName:'研磨',affiliationTags:['音駒']}},
@@ -63,6 +107,11 @@ function guts(){
  assert.match(UI.requestDetail(req),/同一區域、不同名稱/);
  req.input.ordered=true;assert.match(UI.requestDetail(req),/1、2、3/);
  assert(UI.CSS.includes('.hc-card .hc-badge'));
+ const grouped={...req,context:{groupChoices:[{ids:['a','b'],count:1,label:'self.receive.guts'},{ids:['c'],count:1,label:'self.toss.guts'}]}};
+ assert.match(UI.requestDetail(grouped),/接球區 Guts選 1 張/);
+ assert(H.validate(grouped,H.aiAnswer(grouped)).ok);
+ assert(!H.checkValue(grouped,['a','b']).ok);
+ let groupSelection=H.createSelection(grouped);groupSelection=H.toggle(grouped,groupSelection,'a');groupSelection=H.toggle(grouped,groupSelection,'b');assert.deepEqual(groupSelection.picked,['a']);
  const ordered={...req,input:{type:'cards',min:3,max:3,ordered:true},context:{ordering:true}};
  const doc={getElementById:()=>null,createElement:()=>({}),head:{appendChild(){}}};
  const root={ownerDocument:doc,innerHTML:'',querySelector:()=>({scrollTop:0}),addEventListener(){},removeEventListener(){}};
@@ -76,6 +125,13 @@ function guts(){
  m._native({kind:'move_cards',player:0,options:ids,count:2,source:null,destination:'self.hand',groupConstraints:{single_area:true,distinct_names:true}});
  assert.equal(request.input.max,2);assert.deepEqual(request.context.groupConstraints,{single_area:true,distinct_names:true});
  assert(Array.isArray(request.options[0].card.affiliationTags));
+ const groups=[{ids:[ids[0]],count:1,label:'self.receive.guts'},{ids:[ids[1]],count:1,label:'self.toss.guts'}];
+ m._native({kind:'guts',player:0,options:ids,count:2,source:null,groupChoices:groups});
+ assert.deepEqual(request.context.groupChoices,groups);
+ const probe=m._probe(()=>k._selection(ids,2,k._context(null,0),'guts',0,{groupChoices:groups}));
+ assert.deepEqual(probe,ids);
+ const three=k.zone(0,'deck').slice(0,3),aiRequest={protocol:'break.host.v1',matchId:'ai',requestId:'ai:1',epoch:1,revision:0,decisionIndex:0,actor:0,origin:'kernel',kind:'guts',prompt:'選擇',input:{type:'cards',min:2,max:2,ordered:false},options:m._options(three),context:{groupChoices:[{ids:three.slice(0,2),count:1,label:'self.receive.guts'},{ids:[three[2]],count:1,label:'self.toss.guts'}]},canLoss:false,canManual:false};
+ assert(H.validate(aiRequest,AI.answer(m,aiRequest,'normal')).ok);
 }
 {
  assert.equal(new LocalSession({decks}).match._m.multiSelectV2,true);
@@ -91,4 +147,4 @@ function guts(){
  assert.equal(resumed.match.snapshot().fingerprint,new Match({decks}).snapshot().fingerprint);
  const r=resumed.match.request(0)||resumed.match.request(1);resumed.local.command({kind:'answer',answer:H.aiAnswer(r)});
 }
-console.log('multi-card choice: real cards, ordered return, group legality, host selection and old/new match compatibility passed');
+console.log('multi-card choice: real cards, ordered return, grouped Guts payment/exchange, host selection and old/new match compatibility passed');

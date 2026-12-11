@@ -119,6 +119,7 @@ function locationLabel(request,option,location){
 function requestDetail(request){
  if(request.kind==='activate_payment')return describePayment(request.context?.payment);
  if(quantityActions[request.kind]&&request.context?.selectionAction!=='exchange')return '請從目前提供的數量中選擇，再按確認；下一步依此數量結算。';
+ if(request.context?.groupChoices&&request.input?.type==='cards')return request.context.groupChoices.map(g=>zoneText(g.label)+'選 '+g.count+' 張').join('；')+'。選齊後按一次確認。';
  if(request.input?.ordered&&request.input.type==='cards')return '依點選順序標上 1、2、3；數字就是放回順序。點錯可再點一次取消。';
  if(request.context?.groupConstraints&&request.input?.type==='cards'){
   const c=request.context.groupConstraints,terms=[c.single_area?'同一區域':'',c.distinct_names?'不同名稱':'',c.shared_affiliation?'相同隊伍':''].filter(Boolean);

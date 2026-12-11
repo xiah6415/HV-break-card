@@ -32,6 +32,11 @@ function checkRequest(req) {
     const b = req.context && req.context.block;
     if (!b || !Number.isInteger(b.maxCount)) return fail('block 缺少 context.block.maxCount');
   }
+  if(input.type==='cards'&&req.context?.groupChoices){
+    const groups=req.context.groupChoices,legal=new Set(req.options.map(o=>JSON.stringify(o.value))),used=new Set();
+    if(!Array.isArray(groups)||!groups.length||groups.some(g=>!g||!Number.isInteger(g.count))||groups.reduce((n,g)=>n+g.count,0)!==input.min||input.min!==input.max)return fail('分組選牌數量不合法');
+    for(const g of groups){if(!Array.isArray(g.ids)||!Number.isInteger(g.count)||g.count<1||g.ids.length<g.count)return fail('分組選牌條件不合法');for(const id of g.ids){const key=JSON.stringify(id);if(!legal.has(key)||used.has(key))return fail('分組選牌候選重複或無效');used.add(key);}}
+  }
   return OK;
 }
 
@@ -54,6 +59,14 @@ function groupConstraintError(req,values){
   if(c.distinct_names&&new Set(cards.map(card=>card.effectiveName||card.name)).size!==cards.length)return '請選不同名稱的卡片';
   if(c.shared_affiliation&&!cards[0].affiliationTags?.some(tag=>cards.every(card=>card.affiliationTags?.includes(tag))))return '請選同一隊伍的卡片';
   return null;
+}
+function groupChoiceError(req,values,complete=false){
+ const groups=req.context?.groupChoices;if(!groups)return null;
+ for(const g of groups){const n=values.filter(v=>g.ids.some(id=>same(id,v))).length;
+  if(n>g.count)return '每個區域只能選 '+g.count+' 張';
+  if(complete&&n!==g.count)return '每個區域需要選 '+g.count+' 張';
+ }
+ return null;
 }
 
 function distinctEntryNames(options) {
@@ -87,6 +100,7 @@ function checkValue(req, value) {
       if (value.length < input.min) return fail(`至少要選 ${input.min} 張`);
       if (value.length > input.max) return fail(`最多只能選 ${input.max} 張`);
       const groupError=groupConstraintError(req,value);if(groupError)return fail(groupError);
+      const choiceError=groupChoiceError(req,value,true);if(choiceError)return fail(choiceError);
       return OK;
     }
     case 'block': {
@@ -146,7 +160,7 @@ function toggle(req, sel, optionValue) {
     if (!distinctEntryNames([...sel.picked.map(v=>req.options.find(x=>same(x.value,v))),o])) return { ...sel, error: '攔網不能派同名角色：' + n };
   }
   const picked = [...sel.picked, optionValue];
-  if(t==='cards'){const groupError=groupConstraintError(req,picked);if(groupError)return {...sel,error:groupError};}
+  if(t==='cards'){const groupError=groupConstraintError(req,picked)||groupChoiceError(req,picked);if(groupError)return {...sel,error:groupError};}
   return { ...sel, picked, center: t === 'block' && sel.center === null ? optionValue : sel.center, error: null };
 }
 function setCenter(req, sel, optionValue) {
@@ -195,6 +209,7 @@ function aiValue(req) {
     }
     case 'cards': {
       if (kind === 'mulligan') return input.min ? options.slice(0, input.min).map(o => o.value) : [];
+      if(req.context?.groupChoices)return req.context.groupChoices.flatMap(g=>g.ids.slice(0,g.count));
       if(req.context?.groupConstraints){
         const chosen=[];
         for(const o of options){if(chosen.length===input.min)break;const candidate=[...chosen,o.value];if(!groupConstraintError(req,candidate))chosen.push(o.value);}
