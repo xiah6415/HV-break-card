@@ -2063,3 +2063,18 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 全牌庫掃描另找到 15 張多張牌庫檢視／放回卡與 4 張同區或不同名的雙 Guts 回收卡，都已由前一部分的通用修改涵蓋；`move_result` 的 3 張牌實際只回傳 1 張，不需批次改動。
 - 最終驗證通過：`python3 build.py`、`node rules/multi-card-choice.test.js`、`node host-choice.test.js`、`node rules/payment-presentation.test.js`、`node rules/room-authority.test.js`、`node rules/replay.test.js`、`node rules/solo-save.test.js`、`node rules/match.test.js`、`node fuzz.js`（3,000 場）、`node test.js 300`（六組各 300 場）、生成程式語法及 `git diff --check`。前一提交的 `retrieve-node-tests`、`deck-module.test` 也通過。
 - 已推送 `acab19a`、`b392e7d` 至 GitHub `master`，Firebase 僅部署 `hosting:haikyuu-playmat`，未改資料庫。正式 `/`、`/break-v9.5/`、`/break-v9.5/index.html` SHA256 與本機均為 `0b7ff6f4383cc8e5215eb596193e77b982e81f9db3bc611f8de66bf7f30e7c53`；`pilot-runtime.js` 均為 `f5e27e2a3de44e0031ee31c04865069ebe3726dd8a2fcd4af2d5cdffdb406923`。
+
+## Undo 一次撤回整段操作（2026-12-15，計畫）
+- 單人與多人 Undo 改為回到最近一次玩家主動出牌／選角／發動事件或技能之前；其後的付款、目標、模式與確認一併撤回。例：舉球角色登場後技能有多個選項，單次 Undo 回到尚未登場、角色仍在手牌的選擇。
+- 保留不同主操作之間、多人同意流程、整回合回溯與舊存檔相容。加入針對性回歸，建置並執行牌局核心驗證。
+
+## 多人房雙方確認開始與等待音樂（2026-12-15，計畫）
+- 房內兩席齊全後仍停留等待畫面，雙方各自按「開始」後才建立牌局；房主接手、舊等待房與重連沿用同一判定。
+- 等待確認出現時播放使用者提供的 8 bit 音樂，瀏覽器阻擋自動播放時提供明確播放按鈕；開始或離房即停止。
+- 更新資料庫權限，僅房內本人可送出準備確認；驗證單方確認不開局、雙方確認後只開一局、等待 UI 與音樂控制。確認必要的部署範圍並發布。
+
+## Undo／雙方確認／近期分佈（2026-12-15，結果）
+- 單人與多人 Undo 以最近一次主動操作為起點：選角／事件／技能之後連續的費用、Guts、目標與模式詢問單次撤回。舉球選角同類流程會回到角色仍在手牌；多人仍需對手同意，整回合回溯不變。`rules/undo-target.js` 已列入正式瀏覽器打包。
+- 多人等待房在兩人在線且雙方各自確認後才建立對局。進房時跳出開始確認，房內可稍後再按；一方離房會清除其確認。原 MP4 取 AAC 音軌為 `media/imagination-8bit.m4a`（約 2.7 MB），等待時嘗試播放；瀏覽器擋自動播放時有手動按鈕，開局／離房停止。資料庫規則增加本人在等待房的 `startReady` 欄位。
+- 2026-12-15 重新計算近七天牌組分佈：671 場、8 場缺席位資料、62 位玩家；以同帳號對 AI 用同一副牌只算一次，排除 AI 席，557 筆納入分布。前五名烏野 165、音駒 97、青葉城西 95、稲荷崎 40、伊達工業 34。Firebase CLI 新版以 `tokens.scope` 字串儲存，統計腳本已兼容。
+- 驗證：`rules/undo-target.test.js`、`rules/local-session.test.js`、`rules/solo-save.test.js`、`rules/room-undo.test.js`、`rules/room-turn-undo.test.js`、`rules/match.test.js`、`rules/room-authority.test.js`、`multiplayer/ready-start.test.cjs`、`python3 build.py`、`node fuzz.js`（3,000 局）、`node test.js 300`（六組各 300 局）、產出 HTML／JS 語法、資料庫規則 JSON、音檔 AAC 及 `git diff --check` 通過。環境缺 Playwright、Firebase 規則模擬器需要但沒有 Java，未執行實際雙瀏覽器 E2E；現有 E2E 已更新雙方開始流程。

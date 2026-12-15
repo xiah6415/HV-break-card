@@ -2,6 +2,7 @@
 'use strict';
 const {Match}=require('./match'),AI=require('../match-ai'),H=require('../host-choice');
 const Replay=require('./replay');
+const {operationStart}=require('./undo-target');
 const copy=x=>JSON.parse(JSON.stringify(x));
 class RoomAuthority{
  constructor({id,decks,players,seed=1,mode='strict',checkpoint,log={},interactiveDraws=false,openingCoin=false}){
@@ -25,7 +26,7 @@ class RoomAuthority{
   return r?.kind==='mulligan'&&this.match._m.simultaneousMulligan&&this.match._m.setupIndex===1&&r.actor===1-this.match._m.server&&answer?.matchId===r.matchId&&answer.epoch===r.epoch&&answer.actor===r.actor&&answer.requestId===r.matchId+':'+r.epoch+':opening:'+r.actor&&H.checkValue(r,answer.value).ok;
  }
  expireUndo(now=Date.now()){if(this.undoPending&&this.undoPending.expiresAt<=now){this.undoPending=null;return true;}return false;}
- _undoIndex(actor){const h=this.match._m.history;for(let i=h.length-1;i>=0;i--)if(h[i].actor===actor)return i;return -1;}
+ _undoIndex(actor){const h=this.match._m.history;for(let i=h.length-1;i>=0;i--)if(h[i].actor===actor&&h[i].kind!=='roll')return operationStart(h,actor,i);return -1;}
  _turnStartIndex(actor){
   const h=this.match._m.history;let c=this.turnIndexCache;
   if(!c||c.epoch!==this.match.epoch||c.length>h.length)c=this.turnIndexCache={epoch:this.match.epoch,length:0,last:[-1,-1],key:null,match:new Match({...this.config,wantsAck:[true,true]})};
@@ -46,8 +47,7 @@ class RoomAuthority{
    if(this.undoPending)throw Error('UNDO_PENDING');
    if(c.decisionIndex!==this.match._m.decisionIndex)throw Error('INVALID_OR_STALE_COMMAND');
    const wholeTurn=c.scope==='turn';if(c.scope!==undefined&&!wholeTurn)throw Error('INVALID_UNDO_SCOPE');if(wholeTurn&&!this._canTurnUndo(actor))throw Error('NOT_OPPONENT_TURN');let targetIndex=wholeTurn?this._turnStartIndex(actor):this._undoIndex(actor);if(targetIndex<0)throw Error('NO_UNDO_TARGET');
-   let m=this._replayUntil(targetIndex),r=m.request(actor);
-   while(!wholeTurn&&r?.kind==='target'&&r.input.min===1&&r.input.max===1&&r.options.length===1){let previous=targetIndex-1;while(previous>=0&&this.match._m.history[previous].actor!==actor)previous--;if(previous<0)break;targetIndex=previous;m=this._replayUntil(targetIndex);r=m.request(actor);}
+   const m=this._replayUntil(targetIndex),r=m.request(actor);
    this.undoPending={id:cmdId,byActor:actor,expiresAt:Date.now()+120000,targetIndex,target:{rally:m._m.rally,turn:m._kernel.state.turn.id,phase:m._kernel.state.turn.phase,kind:r?.kind||this.match._m.history[targetIndex].kind,...(wholeTurn?{scope:'turn'}:{})}};
    if(this.players[1-actor]==='AI')this._approveUndo();
   }else{

@@ -997,6 +997,10 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
         <div class="ol-wait">房號</div>
         <div class="ol-code" id="olWaitCode"></div>
         <div class="ol-wait"><span class="dots" id="olWaitText">等待朋友加入</span></div>
+        <p class="sub" id="olStartStatus" role="status"></p>
+        <button class="btn wide" type="button" id="olStart" disabled hidden>開始對戰</button>
+        <button class="btn outline wide" type="button" id="olReadyMusic" hidden>播放等待音樂</button>
+        <audio id="olReadyAudio" src="/break-v9.5/media/imagination-8bit.m4a" preload="none" loop></audio>
         <button class="btn wide" type="button" id="olShare">分享邀請</button>
         <button class="btn outline wide" type="button" id="olCancel">離開房間</button>
       </div>
@@ -1436,7 +1440,7 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
       action = n.final ? '查看對戰結果' : '確認結果，進入下一球';
     }
     const status = session?.status();
-    $('turnCard').innerHTML = `<div class="turn-eyebrow">BREAK · 第 ${n.rally} 球</div><h2 class="turn-title" id="turnTitle">${title}</h2><p class="turn-phase">${phase}</p>${middle}<p class="turn-detail" id="turnDetail">${esc(detail)}</p><div class="turn-actions"><button class="turn-next" id="turnNext" type="button">${action}</button><button class="turn-undo" id="turnUndo" type="button" ${status?.enabled ? '' : 'disabled'}>返回上一步（Undo）</button></div>`;
+    $('turnCard').innerHTML = `<div class="turn-eyebrow">BREAK · 第 ${n.rally} 球</div><h2 class="turn-title" id="turnTitle">${title}</h2><p class="turn-phase">${phase}</p>${middle}<p class="turn-detail" id="turnDetail">${esc(detail)}</p><div class="turn-actions"><button class="turn-next" id="turnNext" type="button">${action}</button><button class="turn-undo" id="turnUndo" type="button" ${status?.enabled ? '' : 'disabled'}>撤回本次操作（Undo）</button></div>`;
     $('turnNext').onclick = () => finishTransition(source);
     scheduleTransition(source);
     $('turnUndo').onclick = () => $('undoBtn').onclick(); $('turnUndo').hidden = OL.inGame;
@@ -1657,13 +1661,13 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
   function updateUndoButton() {
     $('undoBtn').disabled = !session?.status().enabled; $('undoBtn').hidden = isSpectating();$('rewindBtn').hidden=!OL.inGame||isSpectating();$('rewindBtn').disabled=!(session?.last?.undo?.canTurnRequest&&olCanSend()&&!OL.client?.pending);$('rewindBtn').title='對手同意後，回到你最近一次回合的開始';
     $('undoBtn').textContent = OL.inGame?'申請 Undo':'Undo';
-    $('undoBtn').title = OL.inGame?'需對手同意後，撤回你上一個已確認操作':'撤回本回合上一個已確認操作';
+    $('undoBtn').title = OL.inGame?'需對手同意後，撤回整段出牌或技能操作':'撤回整段出牌或技能操作';
   }
   $('rewindBtn').onclick=()=>{if(!$('rewindBtn').disabled)olRun(()=>session.rewind())();};
   $('undoBtn').onclick = () => {
     if (!session?.status().enabled) return;
     if(OL.inGame){olRun(()=>session.undo())();return;}
-    closeSheet();courtUndoing=true;try{session.undo();while(courtRequest(pending?.req)==='target'&&pending.req.input.min===1&&pending.req.input.max===1&&pending.req.options.length===1&&session.status().enabled){if(!session.undo())break;}}finally{courtUndoing=false;}
+    closeSheet();courtUndoing=true;try{session.undo();}finally{courtUndoing=false;}
   };
 
   function render() {
@@ -1703,7 +1707,7 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
     } else if (OL.inGame&&session.last?.undo?.pending) {
       const u=session.last.undo.pending,mine=u.byActor===session.last.actor;
       dock.classList.remove('wait');dock.dataset.mode='bar';document.body.dataset.dock='bar';$('manualBtn').hidden=true;
-      const turn=u.target.scope==='turn';$('dockQ').textContent=mine?(turn?'已請求回溯至我的回合開始，等待對手同意；雙方操作暫停。':'已申請撤回上一個操作，等待對手同意；雙方操作暫停，2 分鐘未回覆自動取消。'):`${oppName} ${turn?'請求回溯至其回合開始':'申請撤回上一個操作'}（第 ${u.target.rally} 球／第 ${u.target.turn} 回合）；${turn?'同意後回到對方該回合開始':'同意後返回該次選擇'}，2 分鐘未回覆自動取消。`;
+      const turn=u.target.scope==='turn';$('dockQ').textContent=mine?(turn?'已請求回溯至我的回合開始，等待對手同意；雙方操作暫停。':'已申請撤回整段操作，等待對手同意；雙方操作暫停，2 分鐘未回覆自動取消。'):`${oppName} ${turn?'請求回溯至其回合開始':'申請撤回整段操作'}（第 ${u.target.rally} 球／第 ${u.target.turn} 回合）；${turn?'同意後回到對方該回合開始':'同意後回到該次操作開始前'}，2 分鐘未回覆自動取消。`;
       $('dockOpts').innerHTML=mine?'<button class="opt" data-undo-cancel>取消申請</button>':'<button class="opt primary" data-undo-reply="yes">'+(turn?'同意回溯':'同意撤回')+'</button><button class="opt" data-undo-reply="no">拒絕</button>';
       for(const b of $('dockOpts').querySelectorAll('[data-undo-reply]'))b.onclick=olRun(()=>session.respondUndo(b.dataset.undoReply==='yes'));
       const cancel=$('dockOpts').querySelector('[data-undo-cancel]');if(cancel)cancel.onclick=olRun(()=>session.cancelUndo());
@@ -2186,6 +2190,11 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
     catch(e){chatFeedback=e.code==='PERMISSION_DENIED'?'送出失敗，請稍候再試':'訊息送出失敗，請重試';}
     finally{chatSending=false;lobbyChatState();}
   };
+  let readyMusicRoom=null,readyPromptRoom=null;
+  function stopReadyMusic(){const audio=$('olReadyAudio');audio.pause();audio.currentTime=0;readyMusicRoom=null;}
+  function readyMusicButton(){const audio=$('olReadyAudio');$('olReadyMusic').textContent=audio.paused?'播放等待音樂':'暫停等待音樂';}
+  $('olReadyMusic').onclick=()=>{const audio=$('olReadyAudio');if(audio.paused)audio.play().catch(()=>olToast('請再點一次播放等待音樂'));else audio.pause();};
+  $('olReadyAudio').onplay=$('olReadyAudio').onpause=readyMusicButton;
   function olView() {
     lobbyChatState();
     const c = OL.client, signedIn = !!c?.user, inRoom = !!OL.roomId, waiting = inRoom && OL.meta?.status === 'waiting';
@@ -2194,7 +2203,23 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
     document.body.dataset.room = inRoom ? '1' : '';
     $('olWatch').disabled=!signedIn||!c?.online;deckConnectionReady=!!c?.online;deckButtons();accountRender();olConnectionChanged();if(OL.inGame&&game?.winner)render();
     if(signedIn&&c.online&&!inRoom&&!OL.watchPrompted&&new URLSearchParams(location.search).get('watch')==='1'){OL.watchPrompted=true;watchRoom($('olCode').value);}
-    if (waiting) { $('olWaitCode').textContent = OL.roomId; $('olWaitText').textContent = OL.meta.p1 === 'AI' ? '正在準備對局' : '等待朋友加入'; }
+    if(waiting){
+      const meta=OL.meta,other=meta.p0===c.user.uid?meta.p1:meta.p0,joined=!!meta.p1&&(other==='AI'||!!Object.keys(c.roomOnline?.[other]||{}).length),mine=!!meta.startReady?.[c.user.uid],otherReady=!!meta.startReady?.[other];
+      $('olWaitCode').textContent=OL.roomId;
+      $('olWaitText').textContent=joined?'雙方確認後開始對戰':'等待朋友加入';
+      $('olStartStatus').textContent=!joined?'對手加入後，雙方各按「開始對戰」。':mine?(otherReady?'雙方已確認，正在進入牌局…':'你已確認，等待 '+olNameOf(other)+' 按開始。'):(otherReady?olNameOf(other)+' 已確認，輪到你按開始。':'對手已加入，請確認雙方都準備好。');
+      $('olStart').hidden=!joined;$('olStart').disabled=!joined||mine||!c.online;$('olStart').textContent=mine?'已確認，等待對手':'開始對戰';
+      $('olReadyMusic').hidden=!joined;
+      if(joined&&readyMusicRoom!==OL.roomId){readyMusicRoom=OL.roomId;$('olReadyAudio').play().catch(()=>{readyMusicButton();});}
+      if(joined&&!mine&&readyPromptRoom!==OL.roomId){
+        readyPromptRoom=OL.roomId;
+        openSheet('<h3>對手已進房，準備開打？</h3><p>雙方都按「開始對戰」後，牌局才會開始。</p><div class="opts"><button class="opt primary" type="button" id="olPromptStart">開始對戰</button><button class="opt" type="button" id="olPromptMusic">播放／暫停音樂</button></div><p class="sub">你可以先關閉視窗，稍後從房間畫面按開始。</p>');
+        $('sheet').dataset.kind='room-start';
+        $('olPromptStart').onclick=olRun(async()=>{await c.confirmStart();closeSheet();});
+        $('olPromptMusic').onclick=()=>$('olReadyMusic').click();
+      }
+      if(!joined){readyPromptRoom=null;if($('sheet').dataset.kind==='room-start')closeSheet();}
+    }else{stopReadyMusic();readyPromptRoom=null;if($('sheet').dataset.kind==='room-start')closeSheet();}
   }
   function olCanSend(v=session?.last){const c=OL.client,a=OL.authority;return !!(!c?.spectating&&c?.online&&!c.pending&&OL.meta?.status==='running'&&a?.active&&a.lease.term===v?.term);}
   function olControls(){if(!OL.inGame)return;const locked=!olCanSend();for(const b of document.querySelectorAll('#dockOpts .hc button,#dockOpts [data-undo-reply],#dockOpts [data-undo-cancel],#rallyActions button,#courtParamPicker [data-court-param]')){if(locked){if(!b.hasAttribute('data-ol-disabled'))b.dataset.olDisabled=String(b.disabled);b.disabled=true;}else if(b.hasAttribute('data-ol-disabled')){b.disabled=b.dataset.olDisabled==='true';delete b.dataset.olDisabled;}}}
@@ -2210,7 +2235,7 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
     profileWatches();
     $('olManagerHint').hidden=!OL.client?.canManageEmptyRooms;
     const mine = OL.client?.user?.uid, list = Object.values(OL.rooms).filter(r => r && r.status !== 'closed').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 30);
-    $('olRooms').innerHTML = list.map(r => `<div class="ol-room"><div><b>${esc(r.title || r.room)}</b><small>${esc(r.room)}・${({ waiting: '等待玩家', running: '對戰中', finished: '已結束' })[r.status] || esc(r.status)}${OL.presence[r.owner] ? '' : '・房主離線'}</small></div><button class="btn outline" type="button" data-ol-join="${esc(r.room)}">${r.owner === mine || r.p0 === mine || r.p1 === mine ? '回到房間' : r.status === 'waiting' ? '加入' : '加入／回房'}</button>${['running','finished'].includes(r.status)&&r.owner!==mine&&r.p0!==mine&&r.p1!==mine?`<button class="btn outline" type="button" data-ol-watch="${esc(r.room)}">觀戰</button>`:''}${r.status==='finished'&&(r.owner===mine||r.p0===mine)?`<button class="btn outline" type="button" data-ol-delete="${esc(r.room)}">刪除</button>`:''}${OL.client?.canManageEmptyRooms?`<button class="btn outline" type="button" data-ol-close-empty="${esc(r.room)}">關閉空房</button>`:''}</div>`).join('') || '<p class="ol-empty">目前沒有房間，建立一間邀請朋友吧。</p>';
+    $('olRooms').innerHTML = list.map(r => `<div class="ol-room"><div><b>${esc(r.title || r.room)}</b><small>${esc(r.room)}・${r.status==='waiting'&&r.p1?'待雙方確認':({ waiting: '等待玩家', running: '對戰中', finished: '已結束' })[r.status] || esc(r.status)}${OL.presence[r.owner] ? '' : '・房主離線'}</small></div><button class="btn outline" type="button" data-ol-join="${esc(r.room)}">${r.owner === mine || r.p0 === mine || r.p1 === mine ? '回到房間' : r.status === 'waiting' ? '加入' : '加入／回房'}</button>${['running','finished'].includes(r.status)&&r.owner!==mine&&r.p0!==mine&&r.p1!==mine?`<button class="btn outline" type="button" data-ol-watch="${esc(r.room)}">觀戰</button>`:''}${r.status==='finished'&&(r.owner===mine||r.p0===mine)?`<button class="btn outline" type="button" data-ol-delete="${esc(r.room)}">刪除</button>`:''}${OL.client?.canManageEmptyRooms?`<button class="btn outline" type="button" data-ol-close-empty="${esc(r.room)}">關閉空房</button>`:''}</div>`).join('') || '<p class="ol-empty">目前沒有房間，建立一間邀請朋友吧。</p>';
     const people = Object.entries(OL.presence).map(([uid, conns]) => ({ uid, name: profileOf(uid)?.name || cleanName(Object.values(conns || {})[0]?.name) })).filter(p => p.name);
     $('olPeople').innerHTML = people.map(p => `<span class="ol-person">${avatarMarkup(p.uid)}<span class="ol-dot on"></span>${esc(p.name)}${p.uid === mine ? '（你）' : ''}</span>`).join('') || '<span class="ol-empty">目前沒有其他人在線</span>';
   }
@@ -2285,7 +2310,7 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
         presence: v => { OL.presence = v || {}; olLobby(); if (OL.inGame && OL.meta) { const me = c.user?.uid, other = OL.meta.p0 === me ? OL.meta.p1 : OL.meta.p0; oppName = olNameOf(c.spectating?OL.meta.p1:other); } },
         room: id => { const previous=OL.roomId;OL.roomId = id || null; if (id) { const u = new URL(location.href); u.searchParams.set('online', '1'); u.searchParams.set('room', id);if(OL.client?.spectating)u.searchParams.set('watch','1');else u.searchParams.delete('watch');history.replaceState(null, '', u); } else { OL.meta = null;OL.authority=null;if(previous){const u=new URL(location.href);u.searchParams.delete('room');u.searchParams.delete('watch');history.replaceState(null,'',u);}olLeaveGame(); } olView(); },
         meta: v => { OL.meta = v;if(OL.inGame&&v){oppName=olNameOf(c.spectating?v.p1:v.p0===c.user?.uid?v.p1:v.p0);setLogoSub(c.spectating?'觀戰・'+olNameOf(v.p0)+' vs '+oppName:'你 vs '+oppName);} if (v?.status === 'closed' || !v && c.room) { olToast('房間已關閉或刪除'); c.leave(); } olView(); },
-        authority: info => {OL.authority=info;olConnectionChanged();},
+        authority: info => {OL.authority=info;olConnectionChanged();if(OL.meta?.status==='waiting')olView();},
         view: v => { if (!v) return; if (!OL.inGame) olEnterGame(); session.available=olCanSend(v);session?.handle?.(v); },
         sending: () => olConnectionChanged(),
       });
@@ -2307,6 +2332,7 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
   $('olCode').onkeydown = e => { if (e.key === 'Enter') olJoin($('olCode').value)(); };
   $('olRooms').addEventListener('click', e => { const empty=e.target.closest('[data-ol-close-empty]');if(empty){const id=empty.dataset.olCloseEmpty;openSheet('<h3>關閉這間空房？</h3><p>房號 '+esc(id)+'。房內無玩家或觀眾即可關閉，包含留有再戰確認的房間。已保存的紀錄與回放保留。</p><button class="opt danger" type="button" id="confirmEmptyRoomClose">確認關閉空房</button><p id="emptyRoomCloseError" role="alert"></p>');$('confirmEmptyRoomClose').onclick=async()=>{const b=$('confirmEmptyRoomClose');b.disabled=true;try{await OL.client.closeEmptyRoom(id);closeSheet();olToast('空房已關閉');}catch(err){if($('emptyRoomCloseError'))$('emptyRoomCloseError').textContent=olFriendly(err);b.disabled=false;}};return;}const watch=e.target.closest('[data-ol-watch]');if(watch){watchRoom(watch.dataset.olWatch);return;}const del=e.target.closest('[data-ol-delete]');if(del){const id=del.dataset.olDelete;openSheet('<h3>刪除已結束的房間？</h3><p>房號 '+esc(id)+' 將從大廳移除。已保存的對局紀錄與公開回放會保留。</p><button class="opt danger" type="button" id="confirmRoomDelete">確認刪除房間</button>');$('confirmRoomDelete').onclick=olRun(async()=>{await OL.client.deleteRoom(id);closeSheet();});return;}const b = e.target.closest('[data-ol-join]'); if (b) olJoin(b.dataset.olJoin)(); });
   $('olCancel').onclick = olRun(async () => { await OL.client.leave(); });
+  $('olStart').onclick=olRun(async()=>{const b=$('olStart');b.disabled=true;try{await OL.client.confirmStart();}catch(e){b.disabled=false;throw e;}});
   $('olShare').onclick = olRun(async () => {
     const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('online', '1'); u.searchParams.set('room', OL.roomId);if(new URLSearchParams(location.search).get('emulator')==='1')u.searchParams.set('emulator','1');
     const text = `來 BREAK 對練台跟我打一場！房號 ${OL.roomId}`;

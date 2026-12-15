@@ -149,6 +149,12 @@
               ".validate": "newData.isString() && auth.uid == $uid && newData.val() == (root.child('rooms').child($room).child('bundle/matchId').exists() ? root.child('rooms').child($room).child('bundle/matchId').val() : 'room-'+$room) && root.child('rooms').child($room).child('meta/status').val() == 'finished'"
             }
           },
+          "startReady": {
+            "$uid": {
+              ".write": "auth != null && auth.uid == $uid && (auth.uid == root.child('rooms').child($room).child('meta/p0').val() || auth.uid == root.child('rooms').child($room).child('meta/p1').val()) && root.child('rooms').child($room).child('meta/status').val() == 'waiting' && root.child('rooms').child($room).child('meta/p1').exists() && (!newData.exists() || newData.val() == true)",
+              ".validate": "newData.val() == true"
+            }
+          },
           "names": {
             "$uid": {
               ".write": "auth != null && auth.uid == $uid && (auth.uid == root.child('rooms').child($room).child('meta/p0').val() || auth.uid == root.child('rooms').child($room).child('meta/p1').val())",

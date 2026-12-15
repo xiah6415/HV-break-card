@@ -16,7 +16,9 @@ async function run(){
  const auth=require(path.join(cli,'auth'));
  const account=auth.getGlobalDefaultAccount();
  if(!account?.tokens?.refresh_token)throw Error('Firebase CLI login required');
- const token=await auth.getAccessToken(account.tokens.refresh_token,account.tokens.scopes);
+ const scopes=account.tokens.scopes||String(account.tokens.scope||'').split(/\s+/).filter(Boolean);
+ const token=account.tokens.access_token&&account.tokens.expires_at>Date.now()+60000
+  ?account.tokens:await auth.getAccessToken(account.tokens.refresh_token,scopes);
  const headers={Authorization:'Bearer '+token.access_token};
  async function get(key,query=''){
   const response=await fetch(base+'/'+key+'.json'+query,{headers,signal:AbortSignal.timeout(15000)});

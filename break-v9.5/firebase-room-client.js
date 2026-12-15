@@ -70,7 +70,7 @@ export class FirebaseRooms{
   if(!this.online)throw Error('請先連線登入');await this.leave();const uid=this.user.uid;
   for(let tries=0;tries<4;tries++){
    const id=code(),meta={id,title:(title||this.name+'的房間').slice(0,60),p0:uid,p0Name:this.name,names:{[uid]:this.name},status:'waiting',mode,createdAt:this.D.serverTimestamp()},settings={[uid]:{deckJSON:JSON.stringify(deck),ready:true}};
-   if(aiDeck){meta.p1='AI';meta.p1Name='策略 AI';meta.names.AI=meta.p1Name;settings.AI={deckJSON:JSON.stringify(aiDeck),ready:true};}
+   if(aiDeck){meta.p1='AI';meta.p1Name='策略 AI';meta.names.AI=meta.p1Name;meta.startReady={AI:true};settings.AI={deckJSON:JSON.stringify(aiDeck),ready:true};}
    try{await this.D.set(this.ref('rooms/'+id),{meta,authority:{uid,connection:this.connection,term:1},settings});await this._enter(id);return id;}catch(e){if(tries===3)throw e;}
   }
  }
@@ -82,10 +82,18 @@ export class FirebaseRooms{
   if(!meta.names?.[this.user.uid])await this.D.set(this.ref('rooms/'+id+'/meta/names/'+this.user.uid),meta[nameField]||this.name);
   if(meta.status==='waiting')await this.D.set(this.ref('rooms/'+id+'/settings/'+this.user.uid),{deckJSON:JSON.stringify(deck),ready:true});await this._enter(id);return id;
  }
+ async confirmStart(){
+  if(!this.online||!this.room||!this.user||this.spectating)throw Error('請先進入房間');
+  const id=this.room,uid=this.user.uid,meta=(await this.D.get(this.ref('rooms/'+id+'/meta'))).val();
+  if(!meta||meta.status!=='waiting'||!meta.p1||![meta.p0,meta.p1].includes(uid))throw Error('等待雙方入房後才能開始');
+  const presence=(await this.D.get(this.ref('rooms/'+id+'/presence'))).val()||{};
+  if(![meta.p0,meta.p1].every(player=>player==='AI'||Object.keys(presence[player]||{}).length))throw Error('對手目前不在房間');
+  await this.D.set(this.ref('rooms/'+id+'/meta/startReady/'+uid),true);
+ }
  async spectate(id,{accepted=false}={}){id=String(id).trim().toUpperCase();if(!accepted)throw Error('請先確認觀戰提醒');if(!/^[A-Z0-9]{8}$/.test(id))throw Error('房號為8碼英數字');if(!this.online||!this.user)throw Error('請先連線登入');const meta=(await this.D.get(this.ref('rooms/'+id+'/meta'))).val();if(!meta||!['running','finished'].includes(meta.status))throw Error('對局尚未開始或房間已關閉');if([meta.p0,meta.p1].includes(this.user.uid))throw Error('這是你的對局，請使用回到房間');await this.leave();try{await this._enter(id,true);const view=await this.D.get(this.ref('rooms/'+id+'/bundle/spectator')).catch(()=>{throw Error('尚無可讀取的隱藏手牌觀戰視圖，請房主更新頁面並確認連線');});if(!view.exists()||JSON.parse(view.val()).handVisibility!=='hidden')throw Error('房主尚未支援隱藏手牌觀戰，請房主重新整理頁面');}catch(e){await this.leave();throw e;}return id;}
  _watchRoomView(){this.viewStop?.();this.viewStop=null;const token=this.viewGeneration=(this.viewGeneration||0)+1,id=this.room,watch=this.spectating;if(!id)return;this.viewStop=this.D.onValue(this.ref('rooms/'+id+'/bundle/'+(watch?'spectator':'views/'+this.user.uid)),s=>{if(token!==this.viewGeneration||this.room!==id||this.spectating!==watch||!s.exists())return;try{const v=JSON.parse(s.val());if(watch&&(!v.spectator||v.handVisibility!=='hidden'||v.view?.players.some(p=>Array.isArray(p.hand))))throw Error('觀戰視圖尚未隱藏手牌，請房主更新頁面');this.lastView=v;if(v.receipt?.cmdId===this.pending){this.pending=null;if(!v.receipt.ok)this.cb.error?.(new Error(v.receipt.error));}this.cb.view?.(v);}catch(e){this.error(e);}},e=>{if(token===this.viewGeneration&&!this.watchRestoring)this.error(e);});}
  async _enter(id,spectating=false){this.room=id;this.spectating=spectating;this.roomStops=[];this.meta=null;this.lease=null;this.roomOnline={};this.settings=null;this.lastView=null;this.pending=null;this.cb.room?.(id);await this._roomPresence();const root='rooms/'+id+'/';
-  this.roomStops.push(this.D.onValue(this.ref(root+'meta'),s=>{this.meta=s.val();this.cb.meta?.(this.meta);this._schedule();},e=>this.error(e)),this.D.onValue(this.ref(root+'authority'),s=>{this.lease=s.val();this._inspectLease().catch(e=>this.error(e));},e=>this.error(e)),this.D.onValue(this.ref(root+'presence'),s=>{this.roomOnline=s.val()||{};this._inspectLease().catch(e=>this.error(e));},e=>this.error(e)));this._watchRoomView();
+  this.roomStops.push(this.D.onValue(this.ref(root+'meta'),s=>{this.meta=s.val();this.cb.meta?.(this.meta);this._schedule();},e=>this.error(e)),this.D.onValue(this.ref(root+'authority'),s=>{this.lease=s.val();this._inspectLease().catch(e=>this.error(e));},e=>this.error(e)),this.D.onValue(this.ref(root+'presence'),s=>{this.roomOnline=s.val()||{};this._inspectLease().catch(e=>this.error(e));this._schedule();},e=>this.error(e)));this._watchRoomView();
  }
  async _inspectLease(){
   const a=this.lease;if(!a||!this.room||!this.online)return;
@@ -112,7 +120,7 @@ export class FirebaseRooms{
  async _drain(){
   const gen=this.active?.gen;if(!this._current(gen)||!this.meta||this.meta.status==='closed')return;
   clearTimeout(this.undoTimer);this.undoTimer=null;if(this.core?.expireUndo())await this._save(gen);
-  if(!this.core){const players=[this.meta.p0,this.meta.p1];if(!players[1]||!this.settings?.[players[0]]?.ready||!this.settings?.[players[1]]?.ready)return;const decks=players.map(uid=>JSON.parse(this.settings[uid].deckJSON));this.core=new BreakMatchPilot.RoomAuthority({id:'room-'+this.room,players,decks,seed:crypto.getRandomValues(new Uint32Array(1))[0],mode:this.meta.mode,interactiveDraws:true,openingCoin:true});await this._save(gen);if(!this._current(gen))return;await this.D.set(this.ref('rooms/'+this.room+'/meta/status'),'running');await this._publishLobby();}
+  if(!this.core){const players=[this.meta.p0,this.meta.p1];if(!players[1]||!players.every(uid=>this.meta.startReady?.[uid]===true&&this.settings?.[uid]?.ready&&(uid==='AI'||Object.keys(this.roomOnline[uid]||{}).length)))return;const decks=players.map(uid=>JSON.parse(this.settings[uid].deckJSON));this.core=new BreakMatchPilot.RoomAuthority({id:'room-'+this.room,players,decks,seed:crypto.getRandomValues(new Uint32Array(1))[0],mode:this.meta.mode,interactiveDraws:true,openingCoin:true});await this._save(gen);if(!this._current(gen))return;await this.D.set(this.ref('rooms/'+this.room+'/meta/status'),'running');await this._publishLobby();}
   for(let steps=0;steps<100&&this._current(gen);steps++){
    const queued=Object.entries(this.commands||{}).flatMap(([uid,items])=>Object.entries(items||{}).map(([cid,record])=>({uid,cid,record}))).sort((a,b)=>a.cid.localeCompare(b.cid)).find(x=>!this.core.log[x.cid]);
    if(queued){let command;try{if(queued.record.term!==this.lease.term)throw Error('房主已更換，請重新操作');command=JSON.parse(queued.record.body);this.core.apply(queued.uid,queued.cid,command);}catch(e){this.core.log[queued.cid]={cmdId:queued.cid,uid:queued.uid,ok:false,error:String(e.message),command:null};}await this._save(gen);continue;}
@@ -198,7 +206,8 @@ export class FirebaseRooms{
    await this.D.remove(this.ref('lobby/'+id));
   }catch(e){if(!/permission.denied/i.test(String(e.code||e.message)))this.error(e);}
  }
- async leave(){await this._flushReplay();const id=this.room,conn=this.connection,watch=this.spectating;this.viewStop?.();this.viewStop=null;this.generation++;this.core=null;this.active=null;this._stopAuthority();for(const stop of this.roomStops||[])stop();this.roomStops=[];this.room=null;this.spectating=false;this.meta=null;this.lease=null;this.pending=null;this.lastView=null;if(id&&conn&&this.user){
+ async leave(){await this._flushReplay();const id=this.room,conn=this.connection,watch=this.spectating,waiting=this.meta?.status==='waiting';this.viewStop?.();this.viewStop=null;this.generation++;this.core=null;this.active=null;this._stopAuthority();for(const stop of this.roomStops||[])stop();this.roomStops=[];this.room=null;this.spectating=false;this.meta=null;this.lease=null;this.pending=null;this.lastView=null;if(id&&conn&&this.user){
+  if(waiting&&!watch)await this.D.remove(this.ref('rooms/'+id+'/meta/startReady/'+this.user.uid)).catch(()=>{});
   const own=[...(this.roomConnections||[])].filter(([,v])=>v.id===id);
   const refs=own.length?own.map(([,v])=>v.ref):[this.ref('rooms/'+id+'/'+(watch?'spectators':'presence')+'/'+this.user.uid+'/'+conn)];
   await Promise.all(refs.map(r=>this.D.remove(r).catch(()=>{})));for(const [key]of own)this.roomConnections.delete(key);

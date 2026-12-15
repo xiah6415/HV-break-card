@@ -1539,10 +1539,31 @@ function formatParameter(detail,total){
 module.exports={parameterDetails,formatParameter};
 
 },
+"rules/undo-target.js":function(require,module,exports){
+/* One Undo returns to the start of the latest player operation. */
+'use strict';
+function operationStart(history,actor,latest){
+ if(latest<0)return -1;
+ for(let i=latest;i>=0;i--){
+  const e=history[i];
+  if(e.origin==='game'||e.origin==='manual'){
+   if(e.actor===actor&&e.kind!=='roll')return i;
+   break;
+  }
+ }
+ // A passive effect can ask several questions without a preceding game choice.
+ let start=latest;
+ while(start>0&&history[start-1].origin==='kernel'&&history[start-1].actor===actor)start--;
+ return start;
+}
+module.exports={operationStart};
+
+},
 "rules/local-session.js":function(require,module,exports){
 /* Single-computer checkpoint Undo. The Match owns every mutable card and rule. */
 'use strict';
 const {Match}=require('./match');
+const {operationStart}=require('./undo-target');
 class LocalSession {
  constructor(options={},localPlayer=0){if(![0,1].includes(localPlayer))throw Error('Unknown local player');this.match=new Match({multiSelectV2:true,...options});this.localPlayer=localPlayer;this.entries=[];}
  command(command){const before=this.match.snapshot(),actor=command.kind==='answer'?command.answer.actor:command.actor;const result=this.match.command(command);
@@ -1551,6 +1572,7 @@ class LocalSession {
  }
  status(){const s=this.match.snapshot();if(s.match.phase==='finished')return {enabled:false,target:-1};let target=-1;const owner=s.turn.player;
   for(let i=this.entries.length-1;i>=0;i--){const e=this.entries[i];if(e.kind==='roll')continue;if(e.actor===this.localPlayer&&((s.match.phase==='setup'&&e.before.match.phase==='setup')||(s.match.phase==='rally'&&owner===this.localPlayer&&e.before.match.phase==='rally'&&e.before.turn.player===owner&&e.before.turn.id===s.turn.id))){target=i;break;}}
+  if(target>=0){const e=this.entries[target],start=operationStart(s.match.history,this.localPlayer,e.before.match.history.length),group=this.entries.findIndex(x=>x.before.match.history.length===start);if(group>=0)target=group;}
   return {enabled:target>=0,target};
  }
  undo(){const {enabled,target}=this.status();if(!enabled)return false;this.match.restore(this.entries[target].before);this.entries.length=target;return true;}
@@ -1632,6 +1654,7 @@ module.exports={TableSession,boardView};
 'use strict';
 const {Match}=require('./match'),AI=require('../match-ai'),H=require('../host-choice');
 const Replay=require('./replay');
+const {operationStart}=require('./undo-target');
 const copy=x=>JSON.parse(JSON.stringify(x));
 class RoomAuthority{
  constructor({id,decks,players,seed=1,mode='strict',checkpoint,log={},interactiveDraws=false,openingCoin=false}){
@@ -1655,7 +1678,7 @@ class RoomAuthority{
   return r?.kind==='mulligan'&&this.match._m.simultaneousMulligan&&this.match._m.setupIndex===1&&r.actor===1-this.match._m.server&&answer?.matchId===r.matchId&&answer.epoch===r.epoch&&answer.actor===r.actor&&answer.requestId===r.matchId+':'+r.epoch+':opening:'+r.actor&&H.checkValue(r,answer.value).ok;
  }
  expireUndo(now=Date.now()){if(this.undoPending&&this.undoPending.expiresAt<=now){this.undoPending=null;return true;}return false;}
- _undoIndex(actor){const h=this.match._m.history;for(let i=h.length-1;i>=0;i--)if(h[i].actor===actor)return i;return -1;}
+ _undoIndex(actor){const h=this.match._m.history;for(let i=h.length-1;i>=0;i--)if(h[i].actor===actor&&h[i].kind!=='roll')return operationStart(h,actor,i);return -1;}
  _turnStartIndex(actor){
   const h=this.match._m.history;let c=this.turnIndexCache;
   if(!c||c.epoch!==this.match.epoch||c.length>h.length)c=this.turnIndexCache={epoch:this.match.epoch,length:0,last:[-1,-1],key:null,match:new Match({...this.config,wantsAck:[true,true]})};
@@ -1676,8 +1699,7 @@ class RoomAuthority{
    if(this.undoPending)throw Error('UNDO_PENDING');
    if(c.decisionIndex!==this.match._m.decisionIndex)throw Error('INVALID_OR_STALE_COMMAND');
    const wholeTurn=c.scope==='turn';if(c.scope!==undefined&&!wholeTurn)throw Error('INVALID_UNDO_SCOPE');if(wholeTurn&&!this._canTurnUndo(actor))throw Error('NOT_OPPONENT_TURN');let targetIndex=wholeTurn?this._turnStartIndex(actor):this._undoIndex(actor);if(targetIndex<0)throw Error('NO_UNDO_TARGET');
-   let m=this._replayUntil(targetIndex),r=m.request(actor);
-   while(!wholeTurn&&r?.kind==='target'&&r.input.min===1&&r.input.max===1&&r.options.length===1){let previous=targetIndex-1;while(previous>=0&&this.match._m.history[previous].actor!==actor)previous--;if(previous<0)break;targetIndex=previous;m=this._replayUntil(targetIndex);r=m.request(actor);}
+   const m=this._replayUntil(targetIndex),r=m.request(actor);
    this.undoPending={id:cmdId,byActor:actor,expiresAt:Date.now()+120000,targetIndex,target:{rally:m._m.rally,turn:m._kernel.state.turn.id,phase:m._kernel.state.turn.phase,kind:r?.kind||this.match._m.history[targetIndex].kind,...(wholeTurn?{scope:'turn'}:{})}};
    if(this.players[1-actor]==='AI')this._approveUndo();
   }else{
