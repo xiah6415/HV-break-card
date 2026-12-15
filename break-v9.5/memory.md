@@ -2079,3 +2079,13 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 2026-12-15 重新計算近七天牌組分佈：671 場、8 場缺席位資料、62 位玩家；以同帳號對 AI 用同一副牌只算一次，排除 AI 席，557 筆納入分布。前五名烏野 165、音駒 97、青葉城西 95、稲荷崎 40、伊達工業 34。Firebase CLI 新版以 `tokens.scope` 字串儲存，統計腳本已兼容。
 - 驗證：`rules/undo-target.test.js`、`rules/local-session.test.js`、`rules/solo-save.test.js`、`rules/room-undo.test.js`、`rules/room-turn-undo.test.js`、`rules/match.test.js`、`rules/room-authority.test.js`、`multiplayer/ready-start.test.cjs`、`python3 build.py`、`node fuzz.js`（3,000 局）、`node test.js 300`（六組各 300 局）、產出 HTML／JS 語法、資料庫規則 JSON、音檔 AAC 及 `git diff --check` 通過。環境缺 Playwright、Firebase 規則模擬器需要但沒有 Java，未執行實際雙瀏覽器 E2E；現有 E2E 已更新雙方開始流程。
 - 發布：提交 `1bfcbc7` 已推送 GitHub `master`。Firebase `database` 規則語法檢查與發布成功，Hosting 僅發布 `hosting:haikyuu-playmat`；未清除或改寫任何房間資料。正式 `/`、`/break-v9.5/`、`/break-v9.5/index.html`、`pilot-runtime.js`、`firebase-room-client.js`、`school-usage.json` 與等待音檔均以 SHA256 核對本機一致（HTTP 200）。首頁 SHA256 `97435896aa1e6cb0d0bcefaad7fcdec11c76712e180b8e9907896b3f919006bc`；統計 JSON `f069f81d6d7f22edf7a29d7571fb24750d29c1f11a966cd76a3c450113ebfede`。
+
+## 山本／灰羽回收條件與多人房命名（2026-12-16，計畫）
+- 修正 HV-P03-088：只能選同一場區中兩張不同卡名的音駒 Guts；湊不齊合法兩張時不回收，後續以回收成功為條件的效果不觸發。驗證非法跨區、同名、合法同區與回放／Undo。
+- 建房頁加入房名輸入，沿用既有 meta／lobby 標題欄並在等待畫面顯示。建置、規則回歸及多人 UI 驗證後提交部署。
+
+## 山本／灰羽回收條件與多人房命名（2026-12-16，結果）
+- HV-P03-088 及其他要求「整組關聯目標」的 exact 回收，若無法湊齊指定張數，現在回收 0 張，不再把跨區或同名的兩張降成回收一張；實體選擇仍檢查同區及不同名。未回收時，HV-P03-088 後續的棄牌回牌庫底不執行。
+- 多人建房加入最多 60 字房名；留空時沿用暱稱房名。大廳與雙方等待畫面顯示同一名稱，沿用原有 meta／lobby 欄位，不變更資料庫規則。
+- 允許前一版規則指紋 6eef6290… 的既有單人存檔與多人房快照升級；舊版回放驗章仍以原指紋核對。
+- 通過 build.py、multi-card-choice、retrieve-node、solo-save、room-authority、fuzz 3,000 場、test.js 300、多人 online-startup 端到端（本機 Firebase 模擬器）與 git diff --check。

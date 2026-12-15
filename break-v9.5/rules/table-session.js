@@ -5,6 +5,7 @@ const H=require('../host-choice'),AI=require('../match-ai');
 const short=c=>c.replace(/^HV-?/,'');
 const copy=x=>JSON.parse(JSON.stringify(x));
 const PRE_BATCH_FINGERPRINT='003b5836b2e4e8f0ef36bdad559eee5ee35ef2ed56ec2b254d9b07a6ffda13bf';
+const PRE_RETRIEVE_FINGERPRINT='6eef6290eec0c16cb9e021735566768c7b68b0782a13f49673997bf31131837a';
 function rewriteFingerprint(state,value){state.fingerprint=value;state.match.catalogFingerprint=value;state.match.rulesVersion=value;if(state.match.continuation?.baseline)rewriteFingerprint(state.match.continuation.baseline,value);}
 function checkpointStamp(state){let n=2166136261;const json=JSON.stringify(state,(key,value)=>['epoch','requestId','uiPresentation','lastTurnParameters'].includes(key)?undefined:value);for(let i=0;i<json.length;i++){n^=json.charCodeAt(i);n=Math.imul(n,16777619);}return (n>>>0).toString(16);}
 const fields={srv:'serve',blk:'block',rcv:'receive',tos:'toss',atk:'attack'};
@@ -35,8 +36,8 @@ class TableSession {
    if(e.kind==='manual'||e.kind==='loss')s.local.command({kind:e.kind,matchId:r.matchId,requestId:r.requestId,epoch:r.epoch,actor:r.actor,...(e.kind==='manual'?{action:copy(e.value)}:{})});
    else{if(r.kind!==e.kind)throw Error('SOLO_REPLAY_DIVERGED');s.local.command({kind:'answer',answer:H.makeAnswer(r,e.value)});}
   }
-  const state=s.match.snapshot(),legacy=record.base?.fingerprint===PRE_BATCH_FINGERPRINT;
-  if(legacy)rewriteFingerprint(state,PRE_BATCH_FINGERPRINT);
+  const state=s.match.snapshot(),legacy=[PRE_BATCH_FINGERPRINT,PRE_RETRIEVE_FINGERPRINT].includes(record.base?.fingerprint)?record.base.fingerprint:null;
+  if(legacy)rewriteFingerprint(state,legacy);
   if(checkpointStamp(state)!==record.stamp||record.noticeIndex<0||record.noticeIndex>s.match._m.notices.length)throw Error('SOLO_SAVE_MISMATCH');
   s.noticeIndex=record.noticeIndex;return s;
  }

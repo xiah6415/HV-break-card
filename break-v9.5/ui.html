@@ -988,12 +988,14 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
       <div id="olLobby" class="ol-list" hidden><p class="sub">資料回放：完賽後，雙方完整牌組與出牌操作會匿名公開供研究，不含暱稱、帳號及房號。</p>
         <div class="ol-me"><span class="ol-dot" id="olDot"></span><b id="olWho"></b><span class="ol-sp"></span><button class="chip" type="button" id="olLink" hidden>連結 Google</button><button class="chip" type="button" id="olLogout">登出</button></div>
         <p class="sub">邀請朋友進行 1 對 1 對戰。即時觀戰隱藏雙方手牌，只顯示張數；完賽後可透過回放研究雙方打法。</p>
+        <label class="field" for="olRoomName">房間名稱<input class="ol-input" id="olRoomName" maxlength="60" autocomplete="off" placeholder="留空則使用你的暱稱"></label>
         <button class="btn wide" type="button" id="olCreate" disabled>建立房間</button>
         <div class="ol-join"><input class="ol-input ol-code-input" id="olCode" maxlength="8" autocomplete="off" placeholder="房號" aria-label="8 碼房號"><button class="btn outline" type="button" id="olJoin" disabled>加入</button><button class="btn outline" type="button" id="olWatch" disabled>觀戰</button></div>
         <h2>房間</h2><p class="sub" id="olManagerHint" hidden>空房管理員：可關閉無玩家且無觀眾的房間。</p><div class="ol-list" id="olRooms"></div>
         <h2>在線</h2><div class="ol-people" id="olPeople"></div>
       </div>
       <div id="olWait" class="ol-list" hidden>
+        <h2 id="olWaitTitle"></h2>
         <div class="ol-wait">房號</div>
         <div class="ol-code" id="olWaitCode"></div>
         <div class="ol-wait"><span class="dots" id="olWaitText">等待朋友加入</span></div>
@@ -2205,6 +2207,7 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
     if(signedIn&&c.online&&!inRoom&&!OL.watchPrompted&&new URLSearchParams(location.search).get('watch')==='1'){OL.watchPrompted=true;watchRoom($('olCode').value);}
     if(waiting){
       const meta=OL.meta,other=meta.p0===c.user.uid?meta.p1:meta.p0,joined=!!meta.p1&&(other==='AI'||!!Object.keys(c.roomOnline?.[other]||{}).length),mine=!!meta.startReady?.[c.user.uid],otherReady=!!meta.startReady?.[other];
+      $('olWaitTitle').textContent=meta.title||'多人房間';
       $('olWaitCode').textContent=OL.roomId;
       $('olWaitText').textContent=joined?'雙方確認後開始對戰':'等待朋友加入';
       $('olStartStatus').textContent=!joined?'對手加入後，雙方各按「開始對戰」。':mine?(otherReady?'雙方已確認，正在進入牌局…':'你已確認，等待 '+olNameOf(other)+' 按開始。'):(otherReady?olNameOf(other)+' 已確認，輪到你按開始。':'對手已加入，請確認雙方都準備好。');
@@ -2324,7 +2327,7 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
   $('olGoogle').onclick = olRun(async () => { if (!OL.client) await olLoad(); await OL.services.A.signInWithPopup(OL.services.auth, new OL.services.A.GoogleAuthProvider()); });
   $('olLink').onclick = olRun(async () => { if (OL.roomId) throw Error('請先離開房間再連結帳號'); await OL.services.A.linkWithPopup(OL.services.auth.currentUser, new OL.services.A.GoogleAuthProvider());processAuth(OL.services.auth.currentUser);olView(); });
   $('olLogout').onclick = olRun(async () => { await OL.client.logout(); await OL.services.A.signOut(OL.services.auth); });
-  $('olCreate').onclick = olRun(async () => { const { cards } = olDeck(); await OL.client.create({ title: cleanName(OL.client.name) + ' 的房間', deck: cards }); });
+  $('olCreate').onclick = olRun(async () => { const { cards } = olDeck(); const title=$('olRoomName').value.trim() || cleanName(OL.client.name) + ' 的房間'; await OL.client.create({ title, deck: cards }); });
   const olJoin = code => olRun(async () => { const id = String(code || '').trim().toUpperCase(); if (!/^[A-Z0-9]{8}$/.test(id)) throw Error('房號是 8 碼英數字'); const { cards } = olDeck(); await OL.client.join(id, cards); });
   function watchRoom(code){const id=String(code||'').trim().toUpperCase();if(!/^[A-Z0-9]{8}$/.test(id)){olToast('房號是 8 碼英數字');return;}openSheet('<h3>觀戰提醒</h3><p><strong>打牌開心自在，請勿偷看你的牌友手牌。</strong></p><p>即時觀戰隱藏雙方手牌，只顯示張數。你可以查看公開場地與出牌過程；完賽後可到匿名對局回放查看完整資料。</p><button class="opt primary" id="confirmSpectate">我了解，進入觀戰</button><button class="opt" id="cancelSpectate">取消</button><p id="spectateError" role="alert"></p>');$('cancelSpectate').onclick=closeSheet;$('confirmSpectate').onclick=async()=>{const b=$('confirmSpectate');b.disabled=true;try{await OL.client.spectate(id,{accepted:true});closeSheet();}catch(e){if($('spectateError'))$('spectateError').textContent=olFriendly(e);b.disabled=false;}};}
   $('olWatch').onclick=()=>watchRoom($('olCode').value);

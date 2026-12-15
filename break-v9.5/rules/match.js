@@ -15,6 +15,7 @@ const CORE_VERSION='break.match.local.3';
 // The preceding catalog is byte-for-byte identical; only the opt-in choice
 // transaction shape changed. Old snapshots continue on their original path.
 const PRE_BATCH_FINGERPRINT='003b5836b2e4e8f0ef36bdad559eee5ee35ef2ed56ec2b254d9b07a6ffda13bf';
+const PRE_RETRIEVE_FINGERPRINT='6eef6290eec0c16cb9e021735566768c7b68b0782a13f49673997bf31131837a';
 function rewriteFingerprint(state,value){
  state.fingerprint=value;state.match.catalogFingerprint=value;state.match.rulesVersion=value;
  if(state.match.continuation?.baseline)rewriteFingerprint(state.match.continuation.baseline,value);
@@ -259,7 +260,7 @@ class Match {
  dispatch(answer){const r=this._m.pending;if(!host.validateAnswer(r,answer)||answer.epoch!==this.epoch||r.input.type==='block'&&!this._blockLegal(r.actor,answer.value))throw Error('INVALID_OR_STALE_ANSWER');const baseline=this._kernel.snapshot();try{const a={signature:signature(r),value:copy(answer.value)};this._m.history.push({kind:r.kind,actor:r.actor,origin:r.origin,...a});this._m.decisionIndex++;this._m.continuation.answers.push(a);this._m.pending=null;this._pump();return this.view(answer.actor);}catch(e){this._kernel.restore(baseline);throw e;}}
  snapshot(){const s=this._kernel.snapshot();s.match.rng=copy(s.rng);return s;}
  restore(snapshot){
-  const legacy=snapshot?.fingerprint===PRE_BATCH_FINGERPRINT&&snapshot.match?.catalogFingerprint===PRE_BATCH_FINGERPRINT&&snapshot.match?.rulesVersion===PRE_BATCH_FINGERPRINT&&!snapshot.match?.multiSelectV2;
+  const old=snapshot?.fingerprint,legacy=(old===PRE_BATCH_FINGERPRINT&&!snapshot.match?.multiSelectV2||old===PRE_RETRIEVE_FINGERPRINT)&&snapshot.match?.catalogFingerprint===old&&snapshot.match?.rulesVersion===old;
   if(legacy){snapshot=copy(snapshot);rewriteFingerprint(snapshot,runtime.fingerprint);}
   const m=snapshot?.match;
   if(m?.id!==this._m.id||m?.contractVersion!=='break.state.v1'||m.hostVersion!=='break.host.v1'||m.coreVersion!==CORE_VERSION||m.mode!==this._m.mode||m.seed!==this._m.seed||m.catalogFingerprint!==runtime.fingerprint||m.rulesVersion!==runtime.fingerprint)throw Error('Snapshot match/contract mismatch');

@@ -384,7 +384,9 @@ class Kernel {
     } else {
       need(['exact','upto'].includes(node.count_mode),'Unsupported move quantity');
       if (ctx.inPayment && maximum<node.count) throw new Unpayable();
-      n=Math.min(node.count,maximum);
+      // Related targets form one legal group. An exact two-card retrieval
+      // cannot degrade to one card when no compatible pair exists.
+      n=node.count_mode==='exact'&&constraints&&maximum<node.count?0:Math.min(node.count,maximum);
       if (node.count_mode==='upto') { n=this._decide('move_count',ctx,Array.from({length:n+1},(_,i)=>i),{player:chooser,selectionAction:node.kind}); legal(Number.isInteger(n) && n>=0 && n<=Math.min(node.count,maximum),'Invalid move count'); }
     }
     let chosen=[];

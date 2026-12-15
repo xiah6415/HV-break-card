@@ -51,6 +51,22 @@ function guts(){
  k.choose=()=>[a,c];assert.throws(()=>k.resolveProgram(node,0),/Invalid physical-card/);
  assert.deepEqual(k.snapshot(),before);
 }
+{
+ const k=F.game(catalog);k.state.match={multiSelectV2:true};
+ const add=(area,name)=>{const id=k.addCard('HV-D01-009',0,area);k.card(id).printed.name=name;k.card(id).printed.affiliation_tags=['音駒'];return id;};
+ const a=add('receive','研磨'),b=add('toss','黑尾');add('receive','接球頂牌');add('toss','舉球頂牌');
+ const drop=k.addCard('HV-D01-009',0,'drop');k.card(drop).printed.affiliation_tags=['音駒'];
+ const before=k.snapshot();k.resolveProgram(program('HV-P03-088'),0);
+ assert.deepEqual(k.zone(0,'hand'),[],'不能跨區拼成兩張，也不能只回收一張');
+ assert(k.zone(0,'receive').includes(a));assert(k.zone(0,'toss').includes(b));
+ assert(k.zone(0,'drop').includes(drop),'未回收兩張時不得接續把角色放回牌庫底');
+ const after=k.snapshot();k.restore(before);k.resolveProgram(program('HV-P03-088'),0);assert.deepEqual(k.snapshot(),after);
+}
+{
+ const k=F.game(catalog);k.state.match={multiSelectV2:true};
+ for(const name of ['研磨','研磨','接球頂牌']){const id=k.addCard('HV-D01-009',0,'receive');k.card(id).printed.name=name;k.card(id).printed.affiliation_tags=['音駒'];}
+ k.resolveProgram(program('HV-P03-088'),0);assert.deepEqual(k.zone(0,'hand'),[],'同區但同名也不得回收');
+}
 
 // Host/UI receives group rules and preserves click order before one submit.
 // Multi-area Guts cost and two-sided exchange are also one grouped answer.
@@ -146,5 +162,13 @@ for(const no of ['HV-P03-083','HV-P04-064']){
  const resumed=TableSession.fromCheckpoint(record);assert.equal(resumed.match._m.multiSelectV2,undefined);
  assert.equal(resumed.match.snapshot().fingerprint,new Match({decks}).snapshot().fingerprint);
  const r=resumed.match.request(0)||resumed.match.request(1);resumed.local.command({kind:'answer',answer:H.aiAnswer(r)});
+}
+{
+ const previous='6eef6290eec0c16cb9e021735566768c7b68b0782a13f49673997bf31131837a';
+ const rewrite=s=>{s.fingerprint=previous;s.match.catalogFingerprint=previous;s.match.rulesVersion=previous;if(s.match.continuation?.baseline)rewrite(s.match.continuation.baseline);};
+ const m=new Match({id:'before-retrieve-fix',decks,multiSelectV2:true}),saved=m.snapshot();rewrite(saved);
+ m.restore(saved);assert.equal(m.snapshot().match.multiSelectV2,true);
+ const record=new TableSession({id:'before-retrieve-fix-save',decks,deckKeys:['a','b']}).checkpoint();rewrite(record.base);record.stamp=stamp(record.base);
+ assert.equal(TableSession.fromCheckpoint(record).match._m.multiSelectV2,true);
 }
 console.log('multi-card choice: real cards, ordered return, grouped Guts payment/exchange, host selection and old/new match compatibility passed');
