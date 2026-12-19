@@ -77,6 +77,16 @@ for(const no of ['HV-P03-073','HV-P03-080','HV-P04-002','HV-P04-044']){
  assert.equal(requests.length,1,no);assert.equal(requests[0].count,node.areas.length*node.count_each,no);
  assert.equal(k.zone(0,'drop').length,node.areas.length*node.count_each,no);
 }
+// A grouped Guts cost must be affordable by area during the silent payment
+// preview, not merely by taking the first six cards across all areas.
+{
+ const node=program('HV-P03-080').steps[0].payment,k=F.game(catalog);k.state.match={multiSelectV2:true};
+ for(const area of ['receive','toss','attack'])for(let i=0;i<3;i++)k.addCard('HV-D01-009',0,area);
+ const before=k.snapshot();assert.equal(k._paymentAvailable(node,k._context(null,0)),true);
+ assert.deepEqual(k.snapshot(),before,'Grouped payment preview must not spend Guts');
+ k.addCard('HV-D01-009',0,'receive');k._move(k.zone(0,'toss')[0],0,'drop',k._context(null,0));
+ assert.equal(k._paymentAvailable(node,k._context(null,0)),false,'Extra Guts in another area cannot cover a short area');
+}
 for(const no of ['HV-P03-083','HV-P04-064']){
  const node=nodeOf(no,'exchange'),k=F.game(catalog);k.state.match={multiSelectV2:true};
  for(const side of node.sides){const area=side.zone.split('.')[0],id=k.addCard('HV-D01-009',0,area);
@@ -170,5 +180,13 @@ for(const no of ['HV-P03-083','HV-P04-064']){
  m.restore(saved);assert.equal(m.snapshot().match.multiSelectV2,true);
  const record=new TableSession({id:'before-retrieve-fix-save',decks,deckKeys:['a','b']}).checkpoint();rewrite(record.base);record.stamp=stamp(record.base);
  assert.equal(TableSession.fromCheckpoint(record).match._m.multiSelectV2,true);
+}
+{
+ const previous='b1f9486918a21f1d8ce3b59b834629d71071902870c9cbf4cc74860459d6b030';
+ const record=new TableSession({id:'before-payment-preview-fix',decks,deckKeys:['a','b']}).checkpoint();
+ const base=record.base;base.fingerprint=previous;base.match.catalogFingerprint=previous;base.match.rulesVersion=previous;delete base.match.paymentPreviewV2;
+ if(base.match.continuation?.baseline){const nested=base.match.continuation.baseline;nested.fingerprint=previous;nested.match.catalogFingerprint=previous;nested.match.rulesVersion=previous;delete nested.match.paymentPreviewV2;}
+ record.stamp=stamp(base);const resumed=TableSession.fromCheckpoint(record);
+ assert.equal(resumed.match._m.paymentPreviewV2,true);assert.equal(resumed.match.snapshot().fingerprint,new Match({decks}).snapshot().fingerprint);
 }
 console.log('multi-card choice: real cards, ordered return, grouped Guts payment/exchange, host selection and old/new match compatibility passed');

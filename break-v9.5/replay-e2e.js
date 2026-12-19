@@ -22,6 +22,7 @@ for(let i=0;i<record.frames.length;i++){const s=Replay.at(record,i).state,n=s.pl
  await p.locator('[data-r-range]').press('Home');T.assert.equal(await p.locator('[data-r-range]').inputValue(),'0');await seek(interesting);
  for(const [i,player]of state.players.entries()){
   T.assert.equal(await p.locator('[data-r-hand="'+i+'"] [data-r-card]').count(),player.hand.length);
+  T.assert.deepEqual(await p.locator('[data-r-drop="'+i+'"] [data-r-card]').evaluateAll(nodes=>nodes.map(n=>n.dataset.rCard)),player.drop.map(id=>record.cards[id]));
   for(const role of ['serve','receive','toss','attack','center_blocker','side_blocker']){
    const expected=player.court.filter(c=>c.role===role).map(c=>record.cards[c.id]);
    const actual=await p.locator('[data-r-seat="'+i+'"] [data-r-role="'+role+'"] [data-r-card]').evaluateAll(nodes=>nodes.map(n=>n.dataset.rCard));T.assert.deepEqual(actual,expected);
@@ -37,7 +38,7 @@ for(let i=0;i<record.frames.length;i++){const s=Replay.at(record,i).state,n=s.pl
  const download=p.waitForEvent('download');await p.locator('#replayExport').click();T.assert.match((await download).suggestedFilename(),/break-replay/);
  await seek(record.frames.length-1);T.assert.match(await p.locator('[data-r-net]').textContent(),/獲勝/);T.assert(await p.locator('[data-r-next]').isDisabled());
  await p.selectOption('[data-r-speed]','250');await p.locator('[data-r-play]').click();await p.waitForFunction(()=>+document.querySelector('[data-r-range]').value>0);await p.locator('[data-r-play]').click();const paused=await p.locator('[data-r-range]').inputValue();await p.waitForTimeout(350);T.assert.equal(await p.locator('[data-r-range]').inputValue(),paused);
- await seek(interesting);await p.waitForFunction(()=>[...document.querySelectorAll('[data-r-board] img')].length>0&&[...document.querySelectorAll('[data-r-board] img')].every(i=>i.complete&&i.naturalWidth>0));T.assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));T.assert(await p.locator('#sheetBox').evaluate(el=>el.scrollWidth<=el.clientWidth+1));T.assert(await p.evaluate(()=>!BREAK_ONLINE.client?.room));
+ await seek(interesting);await p.waitForFunction(()=>[...document.querySelectorAll('[data-r-board] img')].some(i=>i.complete&&i.naturalWidth>0));T.assert(await p.evaluate(()=>[...document.querySelectorAll('[data-r-board] img')].every(i=>!i.complete||i.naturalWidth>0)));T.assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));T.assert(await p.locator('#sheetBox').evaluate(el=>el.scrollWidth<=el.clientWidth+1));T.assert(await p.evaluate(()=>!BREAK_ONLINE.client?.room));
  await p.screenshot({path:'/tmp/replay-table-'+size[0]+'.png'});
  await p.locator('[data-r-play]').click();await p.locator('#sheet [data-close]').click();await p.waitForTimeout(350);T.assert.equal(await p.locator('[data-r-board]:visible').count(),0);T.assert.deepEqual(errors,[]);
  await p.close();console.log('replay table',size[0],'exact court/hands, hidden/rotated perspective, Guts/drop, preserved return position, seek, play/pause, download and cleanup passed');

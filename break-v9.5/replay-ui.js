@@ -22,7 +22,8 @@ function render(el,record,{api,img,name,logText,state:initial={}}){
  }
  function side(s,i,view,far){const p=s.players[i],bar='<div class="replay-player-bar"><b>'+('AB'[i])+(s.actor===i?' · 行動方':'')+'</b><span>手牌 '+p.hand.length+'</span><span>牌庫 '+p.deck+'</span><strong>SET '+p.sets+'</strong></div>';
   const court='<div class="replay-court-grid"><div class="replay-line replay-block-line">'+area(p,i,'side_blocker',0)+area(p,i,'center_blocker')+area(p,i,'side_blocker',1)+'</div><div class="replay-line">'+area(p,i,'receive')+area(p,i,'toss')+area(p,i,'attack')+'</div><div class="replay-line replay-back-line">'+area(p,i,'serve')+'<button type="button" class="replay-pile" data-r-pile="'+i+':event">Event <b>'+p.event.length+'</b></button><button type="button" class="replay-pile" data-r-pile="'+i+':drop">棄牌 <b>'+p.drop.length+'</b></button></div></div>';
-  return '<section class="replay-table-side '+(far?'replay-far':'replay-near')+'" data-r-seat="'+i+'" aria-label="'+('AB'[i])+' 方牌桌">'+(far?hand(p,i,view)+bar+court:court+bar+hand(p,i,view))+'</section>';
+  const drop='<div class="replay-drop-strip" data-r-drop="'+i+'" aria-label="'+('AB'[i])+' 方棄牌區"><span>棄牌區 · '+p.drop.length+' 張</span><div class="replay-drop-cards">'+(p.drop.map(id=>card(id)).join('')||'<span class="sub">目前沒有棄牌</span>')+'</div></div>';
+  return '<section class="replay-table-side '+(far?'replay-far':'replay-near')+'" data-r-seat="'+i+'" aria-label="'+('AB'[i])+' 方牌桌">'+(far?hand(p,i,view)+bar+court+drop:court+drop+bar+hand(p,i,view))+'</section>';
  }
  function stop(){clearTimeout(timer);timer=null;if(alive)$('[data-r-play]').textContent='播放';}
  function show(){if(!alive)return;const {state:s,logs,command}=api.at(record,step),view=$('[data-r-perspective]').value,near=view==='1'?1:0,far=1-near;

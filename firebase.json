@@ -8,6 +8,7 @@
     "ignore": [
       "firebase.json",
       "index.html",
+      "presentation-demo.html",
       "**/.*",
       "**/.*/**",
       "**/node_modules/**",

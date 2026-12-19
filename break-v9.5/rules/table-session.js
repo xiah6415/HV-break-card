@@ -6,6 +6,7 @@ const short=c=>c.replace(/^HV-?/,'');
 const copy=x=>JSON.parse(JSON.stringify(x));
 const PRE_BATCH_FINGERPRINT='003b5836b2e4e8f0ef36bdad559eee5ee35ef2ed56ec2b254d9b07a6ffda13bf';
 const PRE_RETRIEVE_FINGERPRINT='6eef6290eec0c16cb9e021735566768c7b68b0782a13f49673997bf31131837a';
+const PRE_PAYMENT_PREVIEW_FINGERPRINT='b1f9486918a21f1d8ce3b59b834629d71071902870c9cbf4cc74860459d6b030';
 function rewriteFingerprint(state,value){state.fingerprint=value;state.match.catalogFingerprint=value;state.match.rulesVersion=value;if(state.match.continuation?.baseline)rewriteFingerprint(state.match.continuation.baseline,value);}
 function checkpointStamp(state){let n=2166136261;const json=JSON.stringify(state,(key,value)=>['epoch','requestId','uiPresentation','lastTurnParameters'].includes(key)?undefined:value);for(let i=0;i<json.length;i++){n^=json.charCodeAt(i);n=Math.imul(n,16777619);}return (n>>>0).toString(16);}
 const fields={srv:'serve',blk:'block',rcv:'receive',tos:'toss',atk:'attack'};
@@ -32,13 +33,17 @@ class TableSession {
  static fromCheckpoint(record,callbacks={}){
   if(record?.version!==1||!Array.isArray(record.journal)||record.journal.length>50000||!Number.isInteger(record.noticeIndex))throw Error('INVALID_SOLO_SAVE');
   const s=new this(record.options,callbacks);s.match.restore(record.base);s.saveBase=copy(record.base);
-  for(const e of record.journal){if(e.kind==='surrender'){s.local.command({kind:'surrender',actor:e.actor,matchId:s.match._m.id,epoch:s.match.epoch});continue;}const r=s.match.request(0)||s.match.request(1);if(!r||r.actor!==e.actor)throw Error('SOLO_REPLAY_DIVERGED');
+  const legacyPaymentPreview=!record.base?.match?.paymentPreviewV2;
+  if(legacyPaymentPreview)s.match._kernel._legacyPaymentPreview=true;
+  try{for(const e of record.journal){if(e.kind==='surrender'){s.local.command({kind:'surrender',actor:e.actor,matchId:s.match._m.id,epoch:s.match.epoch});continue;}const r=s.match.request(0)||s.match.request(1);if(!r||r.actor!==e.actor)throw Error('SOLO_REPLAY_DIVERGED');
    if(e.kind==='manual'||e.kind==='loss')s.local.command({kind:e.kind,matchId:r.matchId,requestId:r.requestId,epoch:r.epoch,actor:r.actor,...(e.kind==='manual'?{action:copy(e.value)}:{})});
    else{if(r.kind!==e.kind)throw Error('SOLO_REPLAY_DIVERGED');s.local.command({kind:'answer',answer:H.makeAnswer(r,e.value)});}
-  }
-  const state=s.match.snapshot(),legacy=[PRE_BATCH_FINGERPRINT,PRE_RETRIEVE_FINGERPRINT].includes(record.base?.fingerprint)?record.base.fingerprint:null;
+  }}finally{delete s.match._kernel._legacyPaymentPreview;}
+  const state=s.match.snapshot(),legacy=[PRE_BATCH_FINGERPRINT,PRE_RETRIEVE_FINGERPRINT,PRE_PAYMENT_PREVIEW_FINGERPRINT].includes(record.base?.fingerprint)?record.base.fingerprint:null;
   if(legacy)rewriteFingerprint(state,legacy);
   if(checkpointStamp(state)!==record.stamp||record.noticeIndex<0||record.noticeIndex>s.match._m.notices.length)throw Error('SOLO_SAVE_MISMATCH');
+  if(legacyPaymentPreview){s.match._legacyReplayPaymentPreviewUntil=s.match._m.history.length;s.options.legacyPaymentPreviewUntil=s.match._m.history.length;s.match._m.paymentPreviewV2=true;s.saveBase=s.match.snapshot();}
+  else if(Number.isSafeInteger(record.options.legacyPaymentPreviewUntil))s.match._legacyReplayPaymentPreviewUntil=record.options.legacyPaymentPreviewUntil;
   s.noticeIndex=record.noticeIndex;return s;
  }
  board(){return boardView(this.match.view(0),this.deckKeys);}

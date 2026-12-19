@@ -642,7 +642,7 @@ class Kernel {
   _paymentAvailable(payment,ctx) {
     // Probe only the cost on a private checkpoint; never ask or publish a choice.
     const saved=clone(this.state),choose=this.choose,probe=clone(ctx);probe.inPayment=true;probe.paid=[];
-    this.choose=req=>req.count!=null?req.options.slice(0,req.count):req.options[0];
+    this.choose=req=>!this._legacyPaymentPreview&&req.groupChoices?req.groupChoices.flatMap(group=>group.ids.slice(0,group.count)):req.count!=null?req.options.slice(0,req.count):req.options[0];
     try {this._run(payment,probe);return true;}catch(e){if(e instanceof Unpayable)return false;throw e;}
     finally {this.state=saved;this.choose=choose;}
   }
