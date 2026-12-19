@@ -9,6 +9,7 @@
       "firebase.json",
       "index.html",
       "presentation-demo.html",
+      "official-card-back.png",
       "**/.*",
       "**/.*/**",
       "**/node_modules/**",
