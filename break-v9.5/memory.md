@@ -2103,3 +2103,4 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 回放牌桌的 A／B 棄牌區新增直接可見的橫向卡圖列，卡片可點開查看；保留原本展開詳單。`presentation-demo.html` 是獨立互動設計頁，已列入 Firebase Hosting ignore，內容包括雙方開場致意、階段亮框、抽牌、技能、公開回收、隱藏選牌、Guts 與預設訊息。
 - 通過 `python3 build.py`、`node fuzz.js`（3,000 場）、`node test.js 300`、multi-card-choice、solo-save、replay 測試、回放 E2E 三種寬度，以及 demo Playwright 1440／390／320 px 互動檢查。舊檔重建另以使用者提供的 JSON 逐步驗證。
 - Firebase Cloud Monitoring（2026-12-19 晚間）：12 月至今 RTDB sent bytes 約 5.19 GB、容量約 539 MB；Hosting 傳輸約 6.4 GB、儲存約 6.97 GB。近 24 小時資料庫負載峰值約 3.9%、P95 約 1.3%、連線峰值 19，暫無資料庫滿載跡象；首頁壓縮傳輸約 699 KB，延遲來源仍需玩家裝置／時間點進一步對照。
+- `db04008` 已推送 GitHub master 並部署 Firebase Hosting；正式首頁 SHA256 與本機建置一致，`探せ` 卡圖 200，設計 demo URL 404（未發布）。
