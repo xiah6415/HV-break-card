@@ -2124,3 +2124,7 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - `core.test.js` 55 案、有限事件 173 案、候選 39 案、`legacy.test.js` 15 案、`invalid-live`、`maximum` 及其 live/Undo、`match.test.js` 通過；`build.py`、`fuzz.js` 3,000 場、`test.js 300` 通過。舊 `finite-e2e.js` 使用已移除的 `BreakEngine.Game`，無法在現行介面執行，未作為發布門檻。
 - `/textui` 8 段 inline script 語法通過；本機瀏覽器實際按「抽牌」與「確認本球失分」後直接進入第 2 球，牌桌可見且 `turnScreen.hidden=true`。獨立 Hosting 包部署 `/textui/` SHA256 `e1ec79cc6e3abea06b3fbe2377371f3c18038e2141b3592244276f7679b94351`，正式 `/` SHA256 保持 `6ccf597ce4d2da9151b06d5e5cd69dd29a02f4d13542ae2765afd1460bbd4695`。
 - 正式規則發布後將新 `pilot-runtime.js` 精確替換進 `/textui`，故測試頁亦使用本次 Turn1 修正。最終 GitHub master `3327c6d`，Hosting 三入口逐位元核對：`/` 與 `/break-v9.5/` 同為 SHA256 `e4ee4e58b484595970162781bf32bb9d831e80729c84ae0896e08338ffb7cb35`；`/textui/` 為 SHA256 `b103d89b9b02250f3387923a4e9b0ea314a7fc44f0bbf620496ef189b8b9f06a`。
+
+## 2026-12-20 Codex — 介面設計來源備份分支
+- 計畫：將原工作樹仍未提交的 `ui.html`、`choice-ui.js`、`presentation-effects.js` 與 `presentation-demo.html` 保存到獨立設計分支，不改已發布的 `master` 或正式 Hosting。
+- 結果：`design/textui-source-20261220` 使用已發布規則核心重建 `break-v9.5/index.html`；`python3 build.py`、`presentation-effects.test.js`、`hand-order.test.js`、`card-assets.test.js` 均通過。此分支只供繼續設計與審查，未合併或部署。

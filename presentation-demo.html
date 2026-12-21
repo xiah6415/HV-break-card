@@ -1,69 +1,1417 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BREAK 對局提示演出 · 模擬 Demo</title>
 <style>
-:root{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#f4f7f5;background:#102027;--orange:#ff8a2b;--blue:#4ec6ea;--green:#70d7a0;--panel:#1b3037;--line:#456069}
-*{box-sizing:border-box}body{margin:0;min-width:320px}button{font:inherit;cursor:pointer}.shell{width:min(1180px,100%);margin:auto;padding:18px 18px 46px}.top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}.top h1{font-size:clamp(21px,3vw,31px);margin:3px 0}.top p{margin:0;color:#aac1c4;font-size:14px}.tag{font-size:11px;letter-spacing:.1em;color:#09232a;background:#8ee3e2;padding:7px 10px;border-radius:99px;font-weight:900;white-space:nowrap}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 275px;gap:16px}.board{background:#21343c;border:1px solid #577079;border-radius:18px;box-shadow:0 18px 40px #08191e8c;padding:13px;position:relative;overflow:hidden}.player{background:#172a32;border:1px solid var(--line);border-radius:14px;padding:10px;position:relative}.player.top-player{background:#1a2d35}.player-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:9px;font-size:13px}.player-head strong{font-size:16px}.badge{color:#c7dcda;background:#34515a;border-radius:99px;padding:4px 8px;font-size:11px}
-.court{display:grid;grid-template-columns:75px minmax(0,1fr) 75px;gap:8px;align-items:stretch}.side-pile{min-width:0;background:#253b42;border:1px solid #557078;border-radius:8px;padding:5px;text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;font-size:11px;color:#c7dbda}.side-pile b{font-size:18px;color:#fff}.court-main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.zone{position:relative;background:#2e454b;border:2px solid #566e73;border-radius:9px;min-width:0;min-height:147px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;transition:border-color .2s,box-shadow .2s,background .2s}.zone .zone-label{font-size:11px;font-weight:800;align-self:flex-start;color:#b9ccca}.zone .card{margin:auto}.zone .number{font-size:11px;color:#cbd6d3}.zone.active{border-color:var(--orange);background:#624633;box-shadow:0 0 0 3px #ffb26166,0 0 25px #ff8a2b70}.zone.active::before{content:"⬇";position:absolute;top:-33px;left:calc(50% - 11px);font-size:26px;color:#ffae42;z-index:5;animation:point .75s infinite alternate}.top-player .zone.active::before{content:"⬆";top:auto;bottom:-34px}@keyframes point{to{transform:translateY(7px)}}
-.card{display:block;width:68px;height:98px;object-fit:cover;border-radius:5px;box-shadow:0 5px 10px #07151c95;border:1px solid #d0d8d5;background:#fff}.card.back,.back-card{background:linear-gradient(125deg,#fff 0 19%,#181d22 20% 36%,#f37023 37% 46%,#fff 47% 67%,#192126 68% 80%,#fff 81%);border:2px solid #fff;border-radius:5px;box-shadow:0 5px 10px #07151c95}.hand{display:flex;gap:5px;justify-content:center;align-items:center;height:51px;margin-top:8px}.hand .card,.hand .back-card{width:34px;height:48px;flex:none}.hand-label{font-size:10px;color:#c1d2d0;text-align:center;margin-top:2px}.draw-pile,.drop-pile{position:relative}.draw-pile .back-card{width:45px;height:64px}.drop-pile .card{width:45px;height:64px}
-.center-status{margin:12px 1px;background:#0e2028;border:1px solid #47616a;border-radius:12px;padding:10px;text-align:center}.center-status strong{display:block;color:#fff;font-size:15px;margin-bottom:8px}.phase-track{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.phase{min-width:0;min-height:40px;background:#263b42;border:1px solid #546a6d;border-radius:7px;color:#c8d8d7;font-size:12px;font-weight:700}.phase.active{color:#102226;border-color:#ffba58;background:#ffab45;box-shadow:0 0 0 2px #ffc36733}.phase[data-phase="block"]{font-size:10px}.center-note{display:block;font-size:11px;color:#a8c1bf;margin-top:8px;min-height:17px}
-.controls{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;height:max-content}.controls h2{font-size:15px;margin:0 0 7px}.controls p{font-size:12px;color:#adc3c1;line-height:1.55;margin:0 0 12px}.control-list{display:grid;gap:7px}.scenario{background:#2b434a;color:#edf5f3;border:1px solid #607a7c;border-radius:9px;padding:9px 10px;text-align:left;font-size:13px;line-height:1.3}.scenario:hover,.scenario:focus-visible{border-color:#ffa044;background:#3d4c4a}.scenario[aria-pressed="true"]{border-color:var(--orange);box-shadow:inset 4px 0 var(--orange);background:#374c4a}.scenario small{display:block;font-size:11px;color:#b5cac7;margin-top:3px}.options{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:12px;color:#c7dbda}.options input{accent-color:var(--orange)}.legend{margin-top:14px;padding-top:10px;border-top:1px solid var(--line);font-size:11px;color:#b3cbca;line-height:1.55}
-.cue{position:absolute;z-index:30;inset:0;background:#05151caa;display:grid;place-items:center;padding:12px;animation:fadein .18s ease}.cue[hidden]{display:none}.cue-card{width:min(480px,100%);background:#f6f5ef;color:#1e292b;border:3px solid #ff962f;border-radius:14px;padding:12px;box-shadow:0 18px 45px #000b}.cue-head{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:2px solid #e6d6c6;padding-bottom:7px}.cue-head b{font-size:16px}.cue-head span{font-size:11px;color:#555}.cue-content{display:flex;gap:13px;align-items:center;min-height:127px}.cue-content .card{width:94px;height:136px;flex:none}.cue-copy{font-size:14px;line-height:1.55}.cue-copy strong{display:block;color:#a75012;margin-bottom:5px}.cue-copy p{margin:0}.cue-foot{font-size:11px;color:#587075;border-top:1px solid #d9d8d0;padding-top:8px}.cue-choices{display:flex;gap:8px;justify-content:center;margin:10px 0}.cue-choices button{border:2px solid #628387;background:#fff;border-radius:7px;padding:4px}.cue-choices button:hover,.cue-choices button:focus-visible{border-color:#ec7623}.cue-choices .card,.cue-choices .back-card{width:68px;height:96px}.cue-choices .back-card{display:block}.cue-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.cue-actions button{border:0;border-radius:7px;background:#cc6620;color:#fff;padding:8px 12px}.flying{position:fixed;z-index:60;width:55px;height:78px;pointer-events:none;transition:transform .78s cubic-bezier(.19,.78,.28,1),opacity .78s}.flying .card,.flying .back-card{width:100%;height:100%}.subtle{color:#c6d3cf}
-@keyframes fadein{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}@media(max-width:900px){.layout{grid-template-columns:1fr}.controls{order:-1}.control-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.shell{padding:10px}.top{align-items:center}.tag{font-size:9px}.board{padding:6px}.player{padding:6px}.court{grid-template-columns:48px minmax(0,1fr) 48px;gap:3px}.court-main{gap:3px}.zone{min-height:112px;padding:2px}.zone .card{width:47px;height:68px}.zone .zone-label{font-size:9px}.zone .number{font-size:9px}.side-pile{font-size:9px;padding:2px}.side-pile b{font-size:14px}.draw-pile .back-card,.drop-pile .card{width:35px;height:49px}.phase{font-size:10px;min-height:35px}.phase[data-phase="block"]{font-size:9px}.control-list{grid-template-columns:1fr 1fr}.scenario{font-size:11px;padding:7px}.cue-content .card{width:78px;height:113px}.cue-copy{font-size:12px}}
-.layout{grid-template-columns:225px minmax(0,1fr) 230px;align-items:start}.controls{grid-column:1/-1}.control-list{grid-template-columns:repeat(4,minmax(0,1fr))}.inspector,.right-panel section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}.inspector h2,.right-panel h2{font-size:15px;margin:0 0 10px}.inspector .card{width:min(100%,180px);height:auto;aspect-ratio:68/98;margin:0 auto 10px}.inspector b{display:block;font-size:13px;margin-bottom:6px}.inspector p,.right-panel p{font-size:12px;color:#bdd0cd;line-height:1.5;margin:0 0 8px}.inspector .inspect-meta{font-size:11px;color:#95bbbb}.right-panel{display:grid;gap:12px}.guts-cards{display:flex;flex-wrap:wrap;gap:5px;min-height:68px}.guts-cards button{padding:0;border:2px solid transparent;border-radius:6px;background:transparent}.guts-cards button:hover,.guts-cards button:focus-visible{border-color:var(--orange)}.guts-cards .card{width:43px;height:62px}.preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}.preset-grid button{background:#2c454b;border:1px solid #627c7a;color:#eff7f4;border-radius:7px;padding:7px 3px;font-size:11px}.preset-grid button:hover{border-color:var(--orange)}.chat-feed{display:grid;gap:4px;margin-top:10px;min-height:42px;font-size:11px;color:#c4dcd6}.chat-feed div{background:#2a4247;border-radius:7px;padding:5px 7px}.zone{cursor:pointer}.zone:focus-visible{outline:2px solid #fff}.greeting{display:grid;gap:7px;background:#31484d;border:1px solid #fca15a;border-radius:9px;padding:8px;margin-bottom:8px}.greeting[hidden]{display:none}.greeting strong{font-size:12px!important;margin:0!important}.greeting-buttons{display:flex;gap:7px;justify-content:center}.greeting button{background:#db762c;color:#fff;border:1px solid #ffc281;border-radius:7px;padding:6px;font-size:11px}.greeting button:disabled{background:#568477;color:#d5fff0;border-color:#7bd7ac;cursor:default}.message-bubble{margin:0 auto 8px;padding:5px 9px;background:#eaf9f2;color:#235c50;border-radius:99px;width:max-content;max-width:100%;font-size:11px;animation:fadein .18s}.message-bubble[hidden]{display:none}
-.serve-area{display:flex;align-items:center;gap:8px;width:max-content;padding:3px 9px;margin:0 0 7px;border:2px solid #5b7376;border-radius:8px;background:#2c4449;color:#cde0dc;font-size:11px;cursor:pointer}.serve-area .card{width:27px;height:38px}.serve-area.active,.side-pile.active,.court-main.block-active{border-color:var(--orange);box-shadow:0 0 0 3px #ffb26166,0 0 25px #ff8a2b70;background:#624633}.serve-area.active,.side-pile.active,.court-main.block-active{position:relative}.serve-area.active::after,.side-pile.active::after,.court-main.block-active::before{content:"⬇";position:absolute;top:-29px;left:calc(50% - 10px);color:#ffae42;font-size:25px;z-index:6;animation:point .75s infinite alternate}.top-player .serve-area.active::after,.top-player .side-pile.active::after,.top-player .court-main.block-active::before{content:"⬆";top:auto;bottom:-29px}.court-main.block-active{border:2px solid var(--orange);border-radius:9px}
-@media(max-width:1080px){.layout{grid-template-columns:190px minmax(0,1fr) 195px}.control-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:800px){.layout{grid-template-columns:1fr}.board{order:0}.inspector{order:1}.right-panel{order:2;grid-template-columns:1fr 1fr}.controls{order:3;grid-column:1}.control-list{grid-template-columns:repeat(2,minmax(0,1fr))}.inspector{display:grid;grid-template-columns:100px 1fr;gap:4px 10px}.inspector h2{grid-column:1/-1}.inspector .card{grid-row:2/5;width:95px}.inspector p{margin:0}}
-@media(max-width:560px){.right-panel{grid-template-columns:1fr}.inspector .card{width:85px}.control-list{grid-template-columns:1fr 1fr}}
-/* Review 2: the playmat and both desktop rails occupy one viewport. */
-html,body{height:100%;overflow:hidden}
-.shell{width:100%;height:100dvh;min-height:0;padding:7px 10px;display:flex;flex-direction:column;gap:7px;overflow:hidden}
-.top{height:44px;min-height:44px;margin:0;align-items:center}.top h1{font-size:19px;margin:0}.top p{display:none}.top-actions{display:flex;gap:6px;align-items:center}.top-actions button,.mobile-tabs button{background:#29434b;color:#eef7f2;border:1px solid #668087;border-radius:8px;padding:6px 10px;font-size:12px}.mobile-tabs{display:none}
-.layout{display:grid;grid-template-columns:minmax(180px,19%) minmax(0,1fr) minmax(190px,21%);gap:8px;flex:1;min-height:0;align-items:stretch}
-.inspector,.board,.right-panel{min-height:0;height:100%}.inspector{display:flex;flex-direction:column;overflow:hidden}.inspector .card{width:min(100%,210px);max-height:55%;object-fit:contain;aspect-ratio:auto;flex:none}.inspector p{overflow:auto}.board{display:flex;flex-direction:column;padding:7px;gap:5px;overflow:hidden}.player{flex:1;min-height:0;display:flex;flex-direction:column;padding:5px 7px}.player-head{margin:0 0 3px;flex:none}.player-head strong{font-size:13px}.court{flex:1;min-height:0;grid-template-columns:58px minmax(0,1fr) 58px;gap:4px}.court-main{min-height:0;gap:5px}.zone{min-height:0;height:100%;padding:2px;justify-content:space-between}.zone .card{height:min(72%,112px);width:auto;max-width:90%;object-fit:contain;margin:auto}.zone .zone-label,.zone .number{font-size:10px}.side-pile{gap:2px;padding:2px;font-size:10px}.side-pile b{font-size:12px}.draw-pile .back-card,.drop-pile .card{width:34px;height:48px}.hand{height:40px;min-height:40px;margin-top:2px;gap:3px}.hand .card,.hand .back-card{width:26px;height:37px}.hand-label{display:none}.center-status{flex:none;margin:0;padding:5px;min-height:72px}.center-status strong{font-size:12px;margin:0 0 4px}.phase{min-height:25px;font-size:10px}.phase[data-phase="block"]{font-size:10px}.center-note{font-size:10px;min-height:12px;margin:3px 0 0}.greeting{position:absolute;z-index:11;left:50%;top:50%;transform:translate(-50%,-50%);width:min(390px,90%);box-shadow:0 12px 30px #000a}
-.aux-row{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:31px;flex:none}.aux-row .serve-area{margin:0;padding:1px 5px;font-size:10px}.aux-row .serve-area .card{width:20px;height:28px}.event-area{display:flex;align-items:center;gap:4px;padding:1px 6px;background:#2b454a;border:1px solid #5b7376;border-radius:6px;font-size:10px;min-width:0}.event-area .card{width:20px;height:28px}.block-row{height:20px;flex:none;border:1px dashed #6e8585;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#a9c3bf}.block-row.active{border:2px solid var(--orange);background:#624633;box-shadow:0 0 12px #ff8a2b70}.right-panel{display:grid;grid-template-rows:1.15fr 1fr;gap:8px}.right-panel section{min-height:0;overflow:auto}.guts-cards .card{width:48px;height:69px}.chat-feed{overflow:auto}.controls{position:fixed;z-index:100;top:53px;right:10px;width:min(530px,calc(100vw - 20px));max-height:calc(100dvh - 63px);overflow:auto;box-shadow:0 18px 50px #000b}.controls[hidden]{display:none}.control-list{grid-template-columns:repeat(2,minmax(0,1fr))}
-.card.back,.back-card{background:#fff url('./official-card-back.png') center center / 160% 116% no-repeat;border:1px solid #d5d3c8;border-radius:5px;box-shadow:0 5px 10px #07151c95}
-/* A cue is only a single floating card, with a badge on its upper-left corner. */
-.cue{background:transparent;pointer-events:none;padding:0;z-index:30}.cue-card{pointer-events:auto;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:min(260px,38%);max-height:72%;background:transparent;border:0;box-shadow:none;padding:0}.cue-head{position:absolute;z-index:2;top:1%;left:-12%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;padding:0;max-width:155px}.cue-head b{font-size:12px;color:#fff;background:#dc6820;border:2px solid #fff;border-radius:6px;padding:5px 7px;box-shadow:0 3px 14px #0009}.cue-head span{font-size:10px;color:#fff;background:#25353a;padding:3px 6px;border-radius:4px}.cue-content{display:flex;justify-content:center;min-height:0;width:100%;filter:drop-shadow(0 14px 16px #000b)}.cue-content>.card,.cue-content>.back-card{width:auto!important;height:min(41dvh,300px)!important;max-width:100%;aspect-ratio:68/98;object-fit:contain;flex:none!important}.cue-copy,.cue-foot{display:none}.cue-actions{position:absolute;bottom:-32px;left:0;right:0;justify-content:center;margin:0}.cue-actions button{font-size:11px;padding:5px 9px;box-shadow:0 2px 10px #0007}.cue-choice .cue-content{display:block}.cue-choice .cue-copy{display:block;width:100%!important;text-align:center}.cue-choice .cue-copy>strong,.cue-choice .cue-copy>p,.cue-choice .cue-copy>small{display:none}.cue-choice .cue-choices{margin:0;gap:5px;flex-wrap:nowrap}.cue-choice .cue-choices button{padding:2px;background:none}.cue-choice .cue-choices .card,.cue-choice .cue-choices .back-card{width:min(7.5vw,68px);height:auto;aspect-ratio:68/98}.cue-choice .cue-head{top:-35px;left:0}.cue-choice .cue-actions{bottom:-37px}
-@media(max-width:800px){.layout{grid-template-columns:1fr}.board{order:0}.inspector,.right-panel{position:fixed;z-index:80;left:8px;right:8px;bottom:7px;height:min(55dvh,390px);overflow:auto;box-shadow:0 10px 40px #000c;display:none}.right-panel{grid-template-columns:1fr;grid-template-rows:1fr 1fr}.inspector{grid-template-columns:none}.inspector h2{grid-column:auto}.inspector .card{grid-row:auto;width:100px;height:auto}.mobile-tabs{display:flex;gap:4px}.mobile-tabs button{padding:5px 6px;font-size:10px}body[data-panel="inspector"] .inspector,body[data-panel="right"] .right-panel{display:grid}.top{height:39px;min-height:39px}.top h1{font-size:14px}.tag{display:none}.right-panel section{overflow:auto}.cue-card{width:min(250px,60%)}}
-@media(max-width:560px){.shell{padding:4px;gap:3px}.layout{gap:0}.board{padding:3px;gap:3px}.player{padding:3px}.court{grid-template-columns:43px minmax(0,1fr) 43px;gap:2px}.court-main{gap:2px}.zone .card{height:min(72%,91px)}.zone .zone-label,.zone .number{font-size:8px}.draw-pile .back-card,.drop-pile .card{width:29px;height:41px}.side-pile{font-size:8px}.side-pile b{font-size:10px}.hand{height:32px;min-height:32px}.hand .card,.hand .back-card{width:21px;height:30px}.aux-row{min-height:25px}.aux-row .serve-area .card,.event-area .card{width:15px;height:22px}.block-row{height:16px;font-size:8px}.center-status{min-height:66px}.phase{min-height:24px;font-size:9px}.center-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cue-content>.card,.cue-content>.back-card{height:min(34dvh,240px)!important}.cue-head{left:-15%;max-width:110px}.cue-head b{font-size:10px}.cue-choice .cue-choices .card,.cue-choice .cue-choices .back-card{width:18vw}.controls{top:44px;right:4px}}
-@media(max-height:700px){.top{height:34px;min-height:34px}.player-head{font-size:11px}.player-head strong{font-size:11px}.aux-row{min-height:23px}.block-row{height:14px}.hand{height:29px;min-height:29px}.hand .card,.hand .back-card{height:26px;width:19px}.center-status{min-height:60px}.phase{min-height:21px}.zone .card{height:68%}}
+:root{
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,-apple-system,sans-serif;
+  --bg:#eef1f5;
+  --surface:#ffffff;
+  --surface-soft:#f7f8fa;
+  --ink:#16242a;
+  --muted:#607078;
+  --line:#dce3eb;
+  --line-strong:#c4cfdc;
+  --orange:#e0681e;
+  --orange-soft:#fff3e8;
+  --teal:#0e7175;
+  --teal-soft:#e6f4f4;
+  /* 原版牌桌柔色分區 */
+  --z-rcv-bg:#eef4fc; --z-rcv-bd:#a9c6ee; --z-rcv-tx:#3b6aa3;
+  --z-tos-bg:#edf8f1; --z-tos-bd:#a2d6b6; --z-tos-tx:#2f7d50;
+  --z-atk-bg:#fdf0f0; --z-atk-bd:#efb0b0; --z-atk-tx:#b44545;
+  --z-srv-bg:#fef6e4; --z-srv-bd:#e8c982; --z-srv-tx:#9a6c16;
+  --z-evt-bg:#ebf6f8; --z-evt-bd:#a2d4dd; --z-evt-tx:#277786;
+  --z-blk-bg:#f4f6f8; --z-blk-bd:#d5dde6; --z-blk-tx:#6d7b86;
+  /* 官方五色屬性 */
+  --c-srv:#d99a16;
+  --c-blk:#5c6b78;
+  --c-rcv:#2563eb;
+  --c-tos:#16a34a;
+  --c-atk:#dc2626;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:2.5px solid var(--orange);outline-offset:2px}
+
+/* ---------- 滿屏外殼 ---------- */
+.shell{
+  width:100%;height:100dvh;min-height:0;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+.top{
+  height:46px;min-height:46px;flex:none;
+  background:var(--surface);border-bottom:1px solid var(--line);
+  padding:0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.top-brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand-mark{
+  width:24px;height:24px;border-radius:7px;background:var(--orange);color:#fff;
+  font-weight:900;font-size:13px;display:grid;place-items:center;flex:none;
+}
+.top h1{font-size:15px;font-weight:800;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-sub{font-size:11px;color:var(--muted);background:var(--bg);padding:2px 8px;border-radius:999px;font-weight:600;white-space:nowrap}
+.top-actions{display:flex;align-items:center;gap:6px;flex:none}
+.pill-btn{
+  border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);
+  border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.pill-btn:hover{border-color:var(--orange);color:var(--orange)}
+.pill-btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.pill-btn.primary:hover{background:var(--orange);border-color:var(--orange);color:#fff}
+.mobile-tabs{display:none;gap:4px}
+.mobile-tabs button{
+  border:1px solid var(--line-strong);background:var(--surface-soft);color:var(--muted);
+  border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;
+}
+.mobile-tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+
+/* ---------- 桌面三欄同高 ---------- */
+.layout{
+  flex:1;min-height:0;padding:10px 12px;
+  display:grid;grid-template-columns:minmax(235px,21%) minmax(0,1fr) minmax(225px,20.5%);
+  gap:10px;align-items:stretch;
+}
+.inspector,.board,.right-panel{min-height:0;height:100%}
+
+/* 共用側欄橘色標頭（呼應參考圖俐落風格，同時保持清爽不厚重） */
+.rail-bar{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:6px;
+  background:linear-gradient(90deg,#e0681e 0%,#eb7a2e 100%);
+  color:#fff;padding:7px 11px;font-size:12px;font-weight:900;letter-spacing:.03em;
+}
+.rail-bar .rail-sub{
+  font-size:10px;font-weight:700;background:rgba(255,255,255,.2);
+  padding:1px 7px;border-radius:999px;white-space:nowrap;
+}
+
+/* ---------- 左欄：詳卡介紹（參考圖等級的精緻結構與五色數值條） ---------- */
+.inspector{
+  background:var(--surface);border:1.5px solid #cfd8e2;border-radius:14px;
+  display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:0 3px 12px rgba(20,35,45,.05);
+}
+.inspect-head-code{
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.inspect-scroll{
+  flex:1;min-height:0;overflow:auto;padding:10px 11px 8px;
+  display:flex;flex-direction:column;gap:8px;
+}
+.inspect-art{
+  display:flex;justify-content:center;align-items:center;flex:none;
+  padding:2px 0;
+}
+.inspector .card{
+  width:min(100%,190px);max-height:36dvh;height:auto;aspect-ratio:68/98;
+  object-fit:contain;border-radius:8px;
+  box-shadow:0 8px 20px rgba(15,28,36,.18);border:1px solid rgba(0,0,0,.1);
+}
+.inspect-tags{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.tag-timing{
+  background:#1c252b;color:#fff;font-size:10.5px;font-weight:800;
+  padding:2px 7px;border-radius:4px;letter-spacing:.04em;
+}
+.tag-zone{
+  color:#fff;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:4px;
+}
+.tag-zone.atk{background:var(--c-atk)}
+.tag-zone.tos{background:var(--c-tos)}
+.tag-zone.rcv{background:var(--c-rcv)}
+.tag-zone.srv{background:var(--c-srv)}
+.tag-zone.evt{background:var(--teal)}
+.tag-zone.basic{background:#64748b}
+
+.inspect-effect{
+  font-size:12px;line-height:1.6;color:#24343c;margin:0;
+  background:var(--surface-soft);border:1px solid var(--line);border-radius:8px;
+  padding:7px 9px;
+}
+.kw{
+  display:inline-block;padding:0 5px;border-radius:3px;font-weight:800;font-size:11px;
+  color:#fff;line-height:1.45;margin:0 1px;vertical-align:baseline;
+}
+.kw.atk{background:var(--c-atk)}
+.kw.tos{background:var(--c-tos)}
+.kw.rcv{background:var(--c-rcv)}
+.kw.srv{background:var(--c-srv)}
+.kw.guts{background:var(--orange)}
+.kw.drop{background:#475569}
+
+/* 下半結構化屬性表 + 五色官方數值條 */
+.inspect-spec{
+  flex:none;margin:0 10px 10px;
+  border:1.5px solid #26333a;border-radius:9px;overflow:hidden;background:#fff;
+}
+.spec-rows{display:grid;grid-template-columns:1fr 1fr;border-bottom:1.5px solid #26333a}
+.spec-cell{
+  display:flex;align-items:center;justify-content:space-between;gap:4px;
+  padding:4px 7px;border-bottom:1px solid #e6ecf2;border-right:1px solid #e6ecf2;
+  font-size:11px;min-width:0;
+}
+.spec-cell:nth-child(2n){border-right:0}
+.spec-cell:nth-last-child(-n+2){border-bottom:0}
+.spec-k{display:flex;flex-direction:column;line-height:1.05;flex:none}
+.spec-k b{font-size:10px;color:#26333a;font-weight:800}
+.spec-k small{font-size:7.5px;color:#8a99a4;font-weight:700;letter-spacing:.05em}
+.spec-v{
+  font-size:10.5px;font-weight:800;padding:1.5px 7px;border-radius:999px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.spec-v.school{color:#fff;background:var(--orange)}
+.spec-v.pos{background:#1c252b;color:#fff;font-family:system-ui,sans-serif;letter-spacing:.04em}
+.spec-v.type{background:#b59457;color:#fff}
+.spec-v.year{background:#eef1f5;color:#1c252b}
+
+.stat-strip{
+  display:grid;grid-template-columns:repeat(5,1fr);background:#172026;
+}
+.stat-cell{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:4px 2px 5px;border-right:1px solid rgba(255,255,255,.12);
+  border-top:3px solid #64748b;color:#fff;
+}
+.stat-cell:last-child{border-right:0}
+.stat-cell.s-srv{border-top-color:#f59e0b}
+.stat-cell.s-blk{border-top-color:#94a3b8}
+.stat-cell.s-rcv{border-top-color:#3b82f6}
+.stat-cell.s-tos{border-top-color:#22c55e}
+.stat-cell.s-atk{border-top-color:#ef4444}
+.stat-cell span{font-size:9px;color:rgba(255,255,255,.72);font-weight:700;line-height:1.1}
+.stat-cell i{font-style:normal;font-size:15px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat-strip.is-event{padding:6px;display:block;text-align:center;color:rgba(255,255,255,.8);font-size:11px;font-weight:700}
+
+/* ---------- 中央牌桌（保留原版明亮柔和色塊＋對稱結構） ---------- */
+.board{
+  background:var(--surface);border:1px solid var(--line);border-radius:16px;
+  padding:8px 10px;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;gap:6px;
+  box-shadow:0 2px 12px rgba(20,35,45,.05);
+}
+.player{
+  flex:1;min-height:0;display:flex;flex-direction:column;gap:5px;position:relative;
+}
+.player-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;min-height:24px;
+}
+.seat-meta{display:flex;align-items:center;gap:6px;min-width:0}
+.seat-dot{
+  width:21px;height:21px;border-radius:999px;font-size:11px;font-weight:900;color:#fff;
+  display:grid;place-items:center;flex:none;background:var(--orange);
+}
+.top-player .seat-dot{background:var(--teal)}
+.player-head strong{font-size:13px;font-weight:800;white-space:nowrap}
+.badge{
+  font-size:11px;font-weight:700;color:var(--muted);background:var(--bg);
+  border-radius:999px;padding:2px 8px;white-space:nowrap;
+}
+.deck-tag{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 手牌條：對手收頂欄右側、我方置底 */
+.hand{display:flex;align-items:center;gap:4px;flex:none}
+.top-player .hand{height:28px;margin-left:auto}
+.top-player .hand .back-card{width:19px;height:27px;border-radius:3px}
+.self-hand-wrap{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;min-height:48px;
+  padding-top:2px;
+}
+.self-hand-wrap .hand{justify-content:center;flex:1;gap:5px}
+.self-hand-wrap .hand .card{
+  width:34px;height:48px;border-radius:4px;cursor:pointer;
+  transition:transform .14s ease,box-shadow .14s ease;
+}
+.self-hand-wrap .hand .card:hover{transform:translateY(-5px);box-shadow:0 6px 12px rgba(15,28,36,.22)}
+@keyframes cardArrive{
+  0%{transform:translateY(-14px) scale(.86);box-shadow:0 0 0 3px rgba(224,104,30,.75)}
+  60%{transform:translateY(-3px) scale(1.06);box-shadow:0 0 0 3px rgba(224,104,30,.55)}
+  100%{transform:translateY(0) scale(1);box-shadow:0 2px 6px rgba(15,28,36,.16)}
+}
+.hand .just-drawn{animation:cardArrive .55s cubic-bezier(.22,1,.36,1)}
+
+/* 牌桌主體：左翼 ｜ 三排核心區 ｜ 右翼 */
+.court{
+  flex:1;min-height:0;
+  display:grid;grid-template-columns:62px minmax(0,1fr) 62px;
+  gap:8px;align-items:stretch;
+}
+.flank{display:flex;flex-direction:column;justify-content:stretch;gap:6px;min-height:0}
+.side-pile,.set-box,.serve-flank{
+  position:relative;flex:1;min-height:0;
+  border-radius:10px;padding:4px 3px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:10px;font-weight:700;text-align:center;
+  transition:border-color .18s,box-shadow .18s,background .18s;
+}
+.side-pile{
+  background:var(--surface-soft);border:1px solid var(--line);color:var(--muted);
+}
+.side-pile b{font-size:14px;line-height:1.1;color:var(--ink);font-weight:900;font-variant-numeric:tabular-nums}
+.draw-pile .back-card,.drop-pile .card,.serve-flank .card{width:30px;height:42px;border-radius:4px}
+
+.set-box{
+  gap:4px;background:var(--surface-soft);border:1px solid var(--line);color:var(--muted);
+}
+.set-box small{font-size:9.5px;font-weight:800;letter-spacing:.08em;color:var(--muted)}
+.set-box b{font-size:17px;line-height:1;font-weight:900;color:var(--orange)}
+.top-player .set-box b{color:var(--teal)}
+.set-pips{display:flex;flex-direction:column;gap:3px}
+.set-pips i{width:7px;height:11px;border-radius:2px;background:var(--orange);display:block}
+.top-player .set-pips i{background:var(--teal)}
+.set-pips i.off{background:transparent;border:1.5px solid var(--line-strong)}
+
+/* 發球移入側翼與 SET 均分（淡暖黃呼應原版發球色） */
+.serve-flank{
+  background:var(--z-srv-bg);border:1.5px solid var(--z-srv-bd);color:var(--z-srv-tx);
+  cursor:pointer;gap:3px;
+}
+.serve-flank:hover{filter:brightness(.98)}
+.serve-flank .serve-label{font-size:10px;font-weight:800;line-height:1.1}
+.serve-flank .serve-score{
+  background:#b87e14;color:#fff;font-size:9.5px;font-weight:900;
+  padding:1px 5px;border-radius:6px;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+
+.court-rows{display:flex;flex-direction:column;gap:5px;min-height:0;min-width:0}
+.aux-row{display:grid;grid-template-columns:1fr;gap:5px;flex:none;height:32px}
+.event-area{
+  position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:2px 10px;border-radius:8px;font-size:11px;font-weight:800;min-width:0;
+  background:var(--z-evt-bg);border:1.5px solid var(--z-evt-bd);color:var(--z-evt-tx);
+  transition:border-color .18s,box-shadow .18s,background .18s;
+}
+.aux-left{display:flex;align-items:center;gap:6px;min-width:0}
+.aux-row .card{width:19px;height:26px;border-radius:3px;flex:none}
+.event-count{font-size:10.5px;opacity:.85;white-space:nowrap}
+
+/* 2×3 均分主球場：攔網三格與接球／舉球／攻擊完全等寬等高 */
+.court-grid{
+  flex:1;min-height:0;
+  display:grid;grid-template-rows:1fr 1fr;gap:5px;
+}
+.court-main{min-height:0;height:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.zone{
+  position:relative;min-width:0;min-height:0;height:100%;
+  border-radius:10px;padding:4px 5px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  transition:border-color .18s,box-shadow .18s,transform .15s;
+}
+.zone[data-zone="receive"]{background:var(--z-rcv-bg);border:1.5px solid var(--z-rcv-bd)}
+.zone[data-zone="receive"] .zone-label{color:var(--z-rcv-tx)}
+.zone[data-zone="toss"]{background:var(--z-tos-bg);border:1.5px solid var(--z-tos-bd)}
+.zone[data-zone="toss"] .zone-label{color:var(--z-tos-tx)}
+.zone[data-zone="attack"]{background:var(--z-atk-bg);border:1.5px solid var(--z-atk-bd)}
+.zone[data-zone="attack"] .zone-label{color:var(--z-atk-tx)}
+.zone:hover{filter:brightness(.985)}
+.zone .zone-label,.block-slot .zone-label{
+  position:absolute;right:6px;bottom:3px;font-size:10px;font-weight:800;letter-spacing:.04em;opacity:.82;pointer-events:none;
+}
+.zone .card,.block-slot .card{
+  height:min(84%,96px);width:auto;max-width:86%;aspect-ratio:68/98;
+  object-fit:contain;border-radius:5px;box-shadow:0 3px 8px rgba(15,28,36,.18);
+}
+.zone .number,.block-slot .number{
+  position:absolute;left:5px;bottom:3px;
+  display:inline-flex;align-items:center;gap:3px;
+  background:rgba(255,255,255,.92);border:1px solid rgba(22,36,42,.14);
+  color:var(--ink);border-radius:999px;padding:1px 6px;
+  font-size:9.5px;font-weight:800;font-variant-numeric:tabular-nums;
+  box-shadow:0 1px 3px rgba(0,0,0,.06);
+}
+.zone .number::before,.block-slot .number::before{content:"";width:5.5px;height:5.5px;border-radius:50%;background:var(--orange)}
+.top-player .zone .number::before,.top-player .block-slot .number::before{background:var(--teal)}
+
+/* 攔網三格與接球／舉球／攻擊同寬同高（3 等分 1fr） */
+.block-row{
+  position:relative;min-height:0;height:100%;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;
+  cursor:pointer;border-radius:10px;transition:box-shadow .18s;
+}
+.block-slot{
+  position:relative;min-width:0;min-height:0;height:100%;
+  background:var(--z-blk-bg);border:1.5px solid var(--z-blk-bd);border-radius:10px;
+  display:flex;align-items:center;justify-content:center;padding:4px 5px;
+  font-size:11px;font-weight:800;color:var(--z-blk-tx);
+  transition:border-color .18s,background .18s,color .18s;
+}
+.block-slot .slot-empty{opacity:.55;letter-spacing:.08em;font-size:12px}
+.block-row.active .block-slot{
+  border-color:var(--orange);background:var(--orange-soft);color:#b0470b;
+}
+
+.zone.active,.serve-area.active,.side-pile.active{
+  border-color:var(--orange)!important;
+  box-shadow:0 0 0 2.5px rgba(224,104,30,.28),0 6px 18px rgba(224,104,30,.18)!important;
+}
+.block-row.active{box-shadow:0 0 0 2.5px rgba(224,104,30,.26)}
+.zone.active::before,.serve-area.active::after,.side-pile.active::after,.block-row.active::before{
+  content:"";position:absolute;left:50%;z-index:12;
+  width:0;height:0;margin-left:-7px;
+  border-left:7px solid transparent;border-right:7px solid transparent;
+  border-top:10px solid #e04724;
+  top:-12px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.22));
+  animation:ptrDown .7s ease-in-out infinite alternate;
+}
+.top-player .zone.active::before,.top-player .serve-area.active::after,.top-player .side-pile.active::after,.top-player .block-row.active::before{
+  top:auto;bottom:-12px;border-top:0;border-bottom:10px solid #e04724;
+  animation-name:ptrUp;
+}
+@keyframes ptrDown{to{transform:translateY(4px)}}
+@keyframes ptrUp{to{transform:translateY(-4px)}}
+
+/* ---------- 中線球網與階段條（精簡無冗字＋完全置中！） ---------- */
+.center-status{
+  position:relative;flex:none;width:100%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  padding:4px 0;text-align:center;
+}
+.center-status::before{
+  content:"";position:absolute;left:0;right:0;top:16px;height:1px;background:var(--line-strong);z-index:0;
+}
+.net-bar{
+  position:relative;z-index:2;width:100%;
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;
+}
+.status-pill{
+  background:#17272e;color:#fff;border:1.5px solid #e79658;
+  border-radius:999px;padding:3px 12px;font-size:12px;font-weight:800;white-space:nowrap;
+  box-shadow:0 2px 8px rgba(15,28,36,.15);
+}
+.phase-track{
+  display:inline-flex;align-items:center;justify-content:center;gap:2px;
+  background:var(--surface);border:1px solid var(--line-strong);border-radius:999px;
+  padding:2px 5px;box-shadow:0 1px 4px rgba(15,28,36,.06);
+}
+.phase{
+  border:0;background:transparent;color:var(--muted);
+  border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;
+  transition:background .15s,color .15s;white-space:nowrap;
+}
+.phase:hover{color:var(--ink);background:var(--bg)}
+.phase.active{background:var(--orange);color:#fff;font-weight:800;box-shadow:0 1px 4px rgba(224,104,30,.35)}
+.phase-sep{font-size:10px;color:#b4c0ca;user-select:none;padding:0 1px}
+.center-note{
+  position:relative;z-index:2;font-size:11px;color:var(--muted);
+  background:var(--surface);padding:0 10px;min-height:15px;text-align:center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin:0 auto;
+}
+.message-bubble{
+  position:absolute;z-index:16;top:-26px;left:50%;transform:translateX(-50%);
+  padding:4px 12px;background:#17272e;color:#fff;border:1.5px solid #f4a45a;
+  border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;
+  box-shadow:0 6px 16px rgba(0,0,0,.18);animation:fadein .18s ease;
+}
+
+.greeting{
+  position:absolute;z-index:24;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(310px,88%);background:rgba(255,255,255,.97);color:var(--ink);
+  border:2px solid var(--orange);border-radius:14px;padding:14px 16px;
+  display:grid;gap:8px;text-align:center;
+  box-shadow:0 16px 40px rgba(15,28,36,.22);animation:fadein .18s ease;
+}
+.greeting strong{font-size:13.5px;font-weight:900;margin:0}
+.greeting-sub{font-size:11.5px;color:var(--muted);margin:0}
+.greeting-buttons{display:flex;justify-content:center;margin-top:2px}
+.greeting button{
+  min-width:168px;background:var(--orange);color:#fff;border:0;border-radius:999px;
+  padding:9px 18px;font-size:13px;font-weight:900;letter-spacing:.04em;
+  box-shadow:0 4px 14px rgba(224,104,30,.32);transition:filter .15s,background .15s;
+}
+.greeting button:hover:not(:disabled){filter:brightness(1.06)}
+.greeting button:disabled{background:#e7f4ee;color:#1f7a4c;border:1px solid #9ad3b4;box-shadow:none;cursor:default}
+
+/* ---------- 卡片與官方牌背 ---------- */
+.card{display:block;object-fit:cover;border-radius:5px;border:1px solid rgba(15,28,36,.16);background:#fff}
+.card.back,.back-card{
+  display:block;
+  background:#fff url('./official-card-back.png') center center / 160% 116% no-repeat;
+  border:1px solid #cfd6dc;border-radius:5px;
+  box-shadow:0 2px 6px rgba(15,28,36,.16);
+}
+
+/* ---------- 右欄：立體疊放 Guts（參考圖右欄「山の中身」）＋ 快捷訊息 ---------- */
+.right-panel{display:grid;grid-template-rows:1.35fr 1fr;gap:10px}
+.right-panel section{
+  background:var(--surface);border:1.5px solid #cfd8e2;border-radius:14px;
+  min-height:0;display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:0 3px 12px rgba(20,35,45,.05);
+}
+.rail-inner{
+  flex:1;min-height:0;padding:9px 11px 10px;
+  display:flex;flex-direction:column;gap:7px;overflow:hidden;
+}
+.guts-meta-bar{
+  display:flex;align-items:center;gap:7px;flex:none;
+}
+.guts-zone-pill{
+  font-size:11px;font-weight:800;color:#fff;padding:2px 8px;border-radius:5px;white-space:nowrap;
+}
+.guts-zone-pill.rcv{background:var(--c-rcv)}
+.guts-zone-pill.tos{background:var(--c-tos)}
+.guts-zone-pill.atk{background:var(--c-atk)}
+.guts-zone-pill.srv{background:var(--c-srv)}
+.guts-seat-text{font-size:12px;font-weight:800;color:var(--ink)}
+
+/* 3D 等角側放疊牌容器（完整 5:7 直式卡片，依等角方向平整側放） */
+.guts-stack-stage{
+  flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;
+  display:flex;align-items:center;justify-content:center;
+  padding:10px 6px;
+}
+.guts-stack{
+  position:relative;width:214px;margin:0 auto;
+  perspective:850px;
+}
+.guts-base-mat{
+  position:absolute;left:54px;width:118px;height:164px;
+  transform:rotateX(56deg) rotateZ(30deg);
+  border-radius:10px;opacity:.22;pointer-events:none;z-index:0;
+}
+.guts-base-mat.rcv{background:var(--c-rcv)}
+.guts-base-mat.tos{background:var(--c-tos)}
+.guts-base-mat.atk{background:var(--c-atk)}
+.guts-base-mat.srv{background:var(--c-srv)}
+
+.guts-layer{
+  position:absolute;left:0;right:0;height:120px;
+  display:block;background:transparent;border:0;padding:0;
+  pointer-events:none;
+}
+.guts-layer-num{
+  position:absolute;left:4px;top:52px;z-index:2;
+  width:21px;height:20px;border-radius:4px;
+  background:#172026;color:#fff;font-size:11px;font-weight:900;
+  display:grid;place-items:center;box-shadow:0 2px 5px rgba(0,0,0,.22);
+  pointer-events:auto;cursor:pointer;
+  transition:background .15s,transform .15s;
+}
+.guts-layer.is-top .guts-layer-num{background:var(--orange)}
+.guts-layer-card{
+  position:absolute;left:58px;top:-16px;
+  width:108px;height:152px;
+  transform-style:preserve-3d;
+  transform:rotateX(56deg) rotateZ(30deg);
+  border-radius:7px;overflow:hidden;
+  border:2px solid #fff;
+  box-shadow:-3px 6px 12px rgba(15,28,36,.32),0 2px 0 #cbd5e1;
+  background:#111;
+  pointer-events:auto;cursor:pointer;
+  transition:transform .22s cubic-bezier(.22,1,.36,1),border-color .18s,box-shadow .22s;
+}
+.guts-layer-card img{
+  width:100%;height:100%;object-fit:contain;display:block;background:#111;
+}
+.guts-layer:hover,.guts-layer.selected{z-index:40!important}
+.guts-layer:hover .guts-layer-num,.guts-layer.selected .guts-layer-num{
+  background:var(--orange);transform:scale(1.12);
+}
+.guts-layer:hover .guts-layer-card,.guts-layer.selected .guts-layer-card{
+  transform:translate3d(16px,-10px,0) rotateX(40deg) rotateZ(18deg) scale(1.06);
+  border-color:var(--orange);
+  box-shadow:0 14px 26px rgba(224,104,30,.36);
+}
+.guts-hint{font-size:10.5px;color:var(--muted);margin:0;text-align:center;flex:none}
+
+/* 快捷訊息區 */
+.preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;flex:none}
+.preset-grid button{
+  background:var(--surface-soft);border:1px solid var(--line-strong);color:var(--ink);
+  border-radius:8px;padding:6px 5px;font-size:11px;font-weight:700;
+  transition:border-color .15s,background .15s,color .15s;
+}
+.preset-grid button:hover{border-color:var(--orange);background:var(--orange-soft);color:#a84208}
+.chat-feed{
+  flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:4px;
+  padding-top:5px;border-top:1px solid var(--line);font-size:11px;color:#3d5058;
+}
+.chat-feed div{background:var(--surface-soft);border-radius:7px;padding:4px 8px;line-height:1.35}
+
+/* ---------- 中央演出（斜切黑金點橫幅 ＋ 中央放大卡） ---------- */
+.cue{
+  position:absolute;z-index:30;inset:0;
+  background:rgba(16,26,32,.26);backdrop-filter:blur(1.5px);
+  display:grid;place-items:center;padding:12px;pointer-events:auto;
+  animation:fadein .18s ease;
+}
+.cue-card{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;
+  width:min(320px,86%);max-height:86%;
+}
+.cue-head{
+  display:inline-flex;align-items:center;gap:8px;
+  background:
+    radial-gradient(rgba(245,176,65,.34) 1.4px,transparent 1.4px) 0 0 / 8px 8px,
+    linear-gradient(135deg,#141a1e 0%,#232b31 100%);
+  color:#ffd166;padding:6px 18px;
+  transform:skewX(-12deg);
+  border-left:4px solid var(--orange);
+  box-shadow:0 8px 22px rgba(0,0,0,.34);
+}
+.cue-head > *{transform:skewX(12deg)}
+.cue-head span{
+  font-size:10.5px;font-weight:800;color:#fff;background:var(--orange);
+  padding:2px 7px;border-radius:4px;white-space:nowrap;
+}
+.cue-head b{font-size:16px;font-weight:900;letter-spacing:.06em;white-space:nowrap}
+.cue-content{
+  display:flex;justify-content:center;align-items:center;width:100%;
+  filter:drop-shadow(0 16px 26px rgba(10,18,24,.36));
+}
+.cue-content > .card,.cue-content > .back-card{
+  width:auto!important;height:min(42dvh,285px)!important;max-width:100%;
+  aspect-ratio:68/98;object-fit:contain;border-radius:9px;border:2px solid #fff;
+}
+.cue-copy,.cue-foot{display:none}
+.cue-actions{display:flex;gap:8px;justify-content:center}
+.cue-actions button{
+  border:0;border-radius:999px;background:#17272e;color:#fff;
+  padding:7px 16px;font-size:12px;font-weight:800;
+  box-shadow:0 4px 12px rgba(0,0,0,.22);transition:background .15s;
+}
+.cue-actions button:hover{background:var(--orange)}
+.cue-actions button:first-child:not(:only-child){background:var(--orange)}
+
+.cue-choice .cue-card{
+  width:min(440px,92%);background:rgba(255,255,255,.97);
+  border:2px solid var(--ink);border-radius:16px;padding:16px 14px 14px;
+  box-shadow:0 20px 50px rgba(15,28,36,.32);
+}
+.cue-choice .cue-content{filter:none;display:block}
+.cue-choice .cue-copy{display:block;width:100%!important;text-align:center}
+.cue-choice .cue-copy strong{display:block;font-size:13px;color:var(--ink);margin-bottom:3px}
+.cue-choice .cue-copy p{margin:0 0 10px;font-size:11.5px;color:var(--muted)}
+.cue-choice .cue-copy small{display:block;margin-top:8px;font-size:11px;color:var(--muted)}
+.cue-choices{display:flex;gap:10px;justify-content:center;flex-wrap:nowrap}
+.cue-choices button{
+  border:2px solid var(--line-strong);background:var(--surface-soft);border-radius:9px;padding:4px;
+  transition:transform .14s,border-color .14s;
+}
+.cue-choices button:hover{border-color:var(--orange);transform:translateY(-4px)}
+.cue-choices .card,.cue-choices .back-card{width:min(14vw,76px);height:auto;aspect-ratio:68/98;border-radius:5px}
+
+/* ---------- 演出情境抽屜 ---------- */
+.controls{
+  position:fixed;z-index:100;top:52px;right:12px;
+  width:min(510px,calc(100vw - 24px));max-height:calc(100dvh - 64px);overflow:auto;
+  background:var(--surface);border:1.5px solid var(--line-strong);border-radius:16px;
+  padding:14px;box-shadow:0 18px 46px rgba(15,28,36,.2);
+}
+.controls h2{font-size:14px;font-weight:900;margin:0 0 4px}
+.controls p{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 10px}
+.control-list{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.scenario{
+  background:var(--surface-soft);color:var(--ink);border:1px solid var(--line-strong);
+  border-radius:10px;padding:8px 10px;text-align:left;font-size:12.5px;font-weight:700;line-height:1.3;
+  transition:border-color .15s,background .15s;
+}
+.scenario:hover{border-color:var(--orange);background:var(--orange-soft)}
+.scenario[aria-pressed="true"]{
+  border-color:var(--orange);background:var(--orange-soft);box-shadow:inset 3.5px 0 var(--orange);
+}
+.scenario small{display:block;font-size:10.5px;font-weight:500;color:var(--muted);margin-top:3px}
+.options{
+  display:flex;align-items:center;gap:8px;margin-top:11px;padding-top:10px;
+  border-top:1px solid var(--line);font-size:12px;font-weight:700;color:var(--ink);
+}
+.options input{accent-color:var(--orange);width:15px;height:15px}
+.legend{margin-top:8px;font-size:11px;color:var(--muted);line-height:1.5}
+
+/* ---------- 飛牌動畫 ---------- */
+.flying{
+  position:fixed;z-index:60;width:54px;height:76px;pointer-events:none;
+  transition:transform .66s cubic-bezier(.19,.78,.28,1),opacity .66s;
+  filter:drop-shadow(0 8px 16px rgba(15,28,36,.28));
+}
+.flying .card,.flying .back-card{width:100%;height:100%}
+@keyframes fadein{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+
+/* ---------- RWD 平板 / 手機 ---------- */
+@media(max-width:980px){
+  .layout{grid-template-columns:1fr;padding:6px}
+  .inspector,.right-panel{
+    position:fixed;z-index:80;left:8px;right:8px;bottom:8px;
+    height:min(62dvh,450px);display:none;
+    box-shadow:0 16px 46px rgba(15,28,36,.28);
+  }
+  body[data-panel="inspector"] .inspector{display:flex}
+  body[data-panel="right"] .right-panel{display:grid;grid-template-rows:1.25fr 1fr;background:transparent;box-shadow:none}
+  .mobile-tabs{display:flex}
+  .top-sub{display:none}
+}
+@media(max-width:560px){
+  .top{height:42px;min-height:42px;padding:0 8px}
+  .top h1{font-size:13px}
+  .pill-btn{padding:4px 9px;font-size:11px}
+  .board{padding:5px 6px;gap:4px;border-radius:12px}
+  .court{grid-template-columns:46px minmax(0,1fr) 46px;gap:4px}
+  .draw-pile .back-card,.drop-pile .card,.serve-flank .card{width:25px;height:35px}
+  .side-pile,.serve-flank{font-size:9px;padding:2px}
+  .side-pile b{font-size:12px}
+  .set-box{padding:5px 2px}.set-box b{font-size:14px}
+  .serve-flank .serve-label{font-size:8.5px}
+  .serve-flank .serve-score{font-size:8px;padding:1px 4px}
+  .aux-row{height:26px;gap:4px}
+  .aux-row .card{width:15px;height:21px}
+  .event-area{padding:2px 7px;font-size:9.5px}
+  .court-grid{gap:4px}
+  .court-main,.block-row{gap:4px}
+  .zone,.block-slot{padding:2px;border-radius:8px}
+  .zone .card,.block-slot .card{height:min(82%,72px)}
+  .zone .zone-label,.block-slot .zone-label,.zone .number,.block-slot .number{font-size:8px}
+  .block-slot .slot-empty{font-size:9.5px}
+  .status-pill{font-size:10.5px;padding:2px 8px}
+  .phase{font-size:9.5px;padding:2px 5px}
+  .center-note{font-size:10px}
+  .self-hand-wrap{min-height:38px}
+  .self-hand-wrap .hand .card{width:26px;height:37px}
+  .deck-tag{display:none}
+  .control-list{grid-template-columns:1fr}
+  .cue-head b{font-size:13px}
+  .cue-content > .card,.cue-content > .back-card{height:min(36dvh,235px)!important}
+}
+@media(max-height:700px){
+  .top{height:38px;min-height:38px}
+  .aux-row{height:26px}
+  .self-hand-wrap{min-height:36px}
+  .self-hand-wrap .hand .card{width:26px;height:36px}
+  .zone .card,.block-slot .card{height:min(82%,72px)}
+  .inspector .card{max-height:30dvh}
+}
 </style>
 </head>
-<body><main class="shell"><header class="top"><div><h1>BREAK 對局提示演出</h1><p>獨立模擬頁 · 點選下方情境預覽動畫、公開資訊與私人資訊的呈現方式</p></div><div class="top-actions"><nav class="mobile-tabs" aria-label="檢視面板"><button type="button" data-panel="board">牌桌</button><button type="button" data-panel="inspector">單卡</button><button type="button" data-panel="right">Guts／訊息</button></nav><button type="button" id="demoToggle" aria-expanded="false" aria-controls="demoControls">演出情境</button></div></header><div class="layout"><aside class="inspector"><h2>單卡介紹</h2><img class="card" id="inspectImage" alt="目前檢視的卡片"><b id="inspectTitle">點選場上卡片</b><p id="inspectText">點場上角色或右側 Guts 底牌，就能在這裡檢視卡片。</p><div class="inspect-meta" id="inspectMeta">場上卡片與 Guts 共用檢視區</div></aside><div class="board" id="board">
-<section class="player top-player" id="opp"><div class="player-head"><strong>對手</strong><span class="badge" id="oppStatus">手牌 5 張</span></div><div class="aux-row" id="oppAux"><div class="event-area"><img class="card" id="oppEvent" alt="對手事件區">Event 1</div></div><div class="court"><div class="side-pile draw-pile" id="oppDeck"><span class="back-card"></span>牌庫 <b id="oppDeckN">18</b></div><div class="court-main"><div class="zone" data-seat="opp" data-zone="receive"><span class="zone-label">接球</span><img class="card" id="oppReceive" alt="接球角色"><span class="number">Guts 2</span></div><div class="zone" data-seat="opp" data-zone="toss"><span class="zone-label">舉球</span><img class="card" id="oppToss" alt="舉球角色"><span class="number">Guts 1</span></div><div class="zone" data-seat="opp" data-zone="attack"><span class="zone-label">攻擊</span><img class="card" id="oppAttack" alt="攻擊角色"><span class="number">Guts 2</span></div></div><div class="side-pile drop-pile" id="oppDrop"><img class="card" id="oppDropCard" alt="對手棄牌區頂牌">棄牌 <b id="oppDropN">3</b></div></div><div class="block-row" data-seat="opp" data-zone="block">攔網區 · 左／中／右</div><div class="hand" id="oppHand"></div><div class="hand-label">對方手牌 · 僅顯示背面與張數</div></section>
-<div class="center-status"><div class="message-bubble" id="messageBubble" hidden></div><strong id="statusText">第 3 球 · 我方接球階段</strong><div class="greeting" id="greeting" hidden><strong>第一球發球前，雙方請先打招呼</strong><div class="greeting-buttons"><button type="button" data-greet="opp">對手 · 請多指教</button><button type="button" data-greet="self">我方 · 請多指教</button></div></div><div class="phase-track" id="phaseTrack"><button class="phase" data-phase="serve">發球</button><button class="phase" data-phase="draw">抽牌</button><button class="phase" data-phase="receive">接球</button><button class="phase" data-phase="block">攔網</button><button class="phase" data-phase="toss">舉球</button><button class="phase" data-phase="attack">攻擊</button></div><span class="center-note" id="note" role="status">選擇階段或情境開始預覽。</span></div>
-<section class="player" id="self"><div class="player-head"><strong>我方</strong><span class="badge" id="selfStatus">手牌 5 張</span></div><div class="block-row" data-seat="self" data-zone="block">攔網區 · 左／中／右</div><div class="court"><div class="side-pile drop-pile" id="selfDrop"><img class="card" id="selfDropCard" alt="我方棄牌區頂牌">棄牌 <b id="selfDropN">4</b></div><div class="court-main"><div class="zone" data-seat="self" data-zone="receive"><span class="zone-label">接球</span><img class="card" id="selfReceive" alt="接球角色"><span class="number">Guts 3</span></div><div class="zone" data-seat="self" data-zone="toss"><span class="zone-label">舉球</span><img class="card" id="selfToss" alt="舉球角色"><span class="number">Guts 2</span></div><div class="zone" data-seat="self" data-zone="attack"><span class="zone-label">攻擊</span><img class="card" id="selfAttack" alt="攻擊角色"><span class="number">Guts 2</span></div></div><div class="side-pile draw-pile" id="selfDeck"><span class="back-card"></span>牌庫 <b id="selfDeckN">18</b></div></div><div class="aux-row" id="selfAux"><div class="event-area"><img class="card" id="selfEvent" alt="我方事件區">Event 2</div></div><div class="hand" id="selfHand"></div><div class="hand-label">我方手牌 · 本人可見卡面</div></section>
-<div class="cue" id="cue" hidden><div class="cue-card"><div class="cue-head"><b id="cueTitle"></b><span id="cueSide"></span></div><div class="cue-content" id="cueContent"></div><div class="cue-foot" id="cueFoot"></div><div class="cue-actions"><button id="cueClose" type="button">關閉</button></div></div></div>
-</div><aside class="right-panel"><section><h2>場上 Guts</h2><p id="gutsTitle">點選中央牌桌的任一區域</p><div class="guts-cards" id="gutsCards"></div><p id="gutsHint">點底牌可在左側查看單卡內容。</p></section><section><h2>快捷訊息</h2><p>只提供預設字句；雙方可以傳送，不開放自由輸入。</p><div class="preset-grid" id="presetMessages"><button type="button">請多指教！</button><button type="button">這球打得好！</button><button type="button">可惡，差一點！</button><button type="button">漂亮的接球！</button><button type="button">再來一球！</button><button type="button">謝謝對戰！</button></div><div class="chat-feed" id="chatFeed"><div>對手：這球打得好！</div></div></section></aside><aside class="controls" id="demoControls" hidden><h2>演出情境</h2><p>此頁使用模擬牌局與示意卡片；按鈕可反覆播放。中間階段列也能直接切換，觀察亮框與箭頭。</p><div class="control-list" id="scenarios"><button class="scenario" data-demo="greeting">⓪ 開局互相致意 <small>調度結束後，雙方按完才發球</small></button><button class="scenario" data-demo="opponentDraw">① 對手抽牌 <small>雙方看見背面由牌庫進手牌</small></button><button class="scenario" data-demo="selfDraw">② 我方抽牌 <small>抽牌動作公開，卡面只給本人</small></button><button class="scenario" data-demo="skill">③ 角色技能發動 <small>中央展示來源卡與效果名稱</small></button><button class="scenario" data-demo="opponentRetrieve">④ 對手公開回收 <small>顯示從棄牌區拿回哪張牌</small></button><button class="scenario" data-demo="discard">⑤ 棄牌／回收棄牌 <small>卡面可追蹤，進入手牌後隱藏</small></button><button class="scenario" data-demo="drawThree">⑥ 抽三挑選（有展示） <small>可公開的結果翻面提示</small></button><button class="scenario" data-demo="physical">⑦ 物理攻擊（隱藏） <small>對手只見背面、數量與去向</small></button></div><label class="options"><input type="checkbox" id="playerView">切到當事人視角看私人選牌</label><div class="legend">橘框與浮動箭頭指出目前操作區。動作會標示「雙方可見」或「僅當事人可見」，示範資訊邊界。</div></aside></div></main>
+<body data-panel="board">
+<main class="shell">
+  <header class="top">
+    <div class="top-brand">
+      <span class="brand-mark">B</span>
+      <h1>BREAK 對練台</h1>
+      <span class="top-sub">小調動預覽 Demo</span>
+    </div>
+    <div class="top-actions">
+      <nav class="mobile-tabs" aria-label="檢視面板">
+        <button type="button" data-panel="board" class="on">牌桌</button>
+        <button type="button" data-panel="inspector">單卡</button>
+        <button type="button" data-panel="right">Guts／訊息</button>
+      </nav>
+      <button type="button" class="pill-btn primary" id="demoToggle" aria-expanded="false" aria-controls="demoControls">演出情境 ▾</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- 左欄：詳卡介紹（橘標頭 ＋ 大卡圖 ＋ 技能色標 ＋ 屬性細表 ＋ 五色數值條） -->
+    <aside class="inspector">
+      <div class="rail-bar">
+        <span class="inspect-head-code" id="inspectTitle">HV-P01-002 · 日向 翔陽</span>
+      </div>
+
+      <div class="inspect-scroll">
+        <div class="inspect-art">
+          <img class="card" id="inspectImage" alt="目前檢視的卡片">
+        </div>
+        <div class="inspect-tags" id="inspectTags"></div>
+        <p class="inspect-effect" id="inspectText"></p>
+      </div>
+
+      <div class="inspect-spec">
+        <div class="spec-rows" id="inspectSpecRows"></div>
+        <div class="stat-strip" id="inspectStats"></div>
+      </div>
+    </aside>
+
+    <!-- 中央：原版清爽柔和色塊牌桌 -->
+    <div class="board" id="board">
+      <!-- 對手半場（上） -->
+      <section class="player top-player" id="opp">
+        <div class="player-head">
+          <div class="seat-meta">
+            <span class="seat-dot">A</span>
+            <strong>對手</strong>
+            <span class="badge" id="oppStatus">手牌 5 張</span>
+            <span class="deck-tag">青葉 混彈</span>
+          </div>
+          <div class="hand" id="oppHand" aria-label="對方手牌"></div>
+        </div>
+
+        <div class="court">
+          <div class="flank">
+            <div class="side-pile draw-pile" id="oppDeck">
+              <span class="back-card"></span>
+              <span>牌庫 <b id="oppDeckN">18</b></span>
+            </div>
+            <div class="side-pile drop-pile" id="oppDrop">
+              <img class="card" id="oppDropCard" alt="對手棄牌區頂牌">
+              <span>棄牌 <b id="oppDropN">3</b></span>
+            </div>
+          </div>
+
+          <div class="court-rows">
+            <div class="aux-row" id="oppAux">
+              <div class="event-area">
+                <div class="aux-left"><img class="card" id="oppEvent" alt="對手事件區"><span>Event</span></div>
+                <span class="event-count">1 張</span>
+              </div>
+            </div>
+
+            <div class="court-grid">
+              <div class="court-main">
+                <div class="zone" data-seat="opp" data-zone="attack">
+                  <img class="card" id="oppAttack" alt="對手攻擊角色">
+                  <span class="number">Guts 3</span>
+                  <span class="zone-label">攻擊</span>
+                </div>
+                <div class="zone" data-seat="opp" data-zone="toss">
+                  <img class="card" id="oppToss" alt="對手舉球角色">
+                  <span class="number">Guts 5</span>
+                  <span class="zone-label">舉球</span>
+                </div>
+                <div class="zone" data-seat="opp" data-zone="receive">
+                  <img class="card" id="oppReceive" alt="對手接球角色">
+                  <span class="number">Guts 2</span>
+                  <span class="zone-label">接球</span>
+                </div>
+              </div>
+
+              <div class="block-row" data-seat="opp" data-zone="block">
+                <div class="block-slot"><span class="slot-empty">側攔</span></div>
+                <div class="block-slot"><span class="slot-empty">中攔</span></div>
+                <div class="block-slot"><span class="slot-empty">側攔</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右翼上下均分：發球（上）＋ SET（下） -->
+          <div class="flank">
+            <div class="serve-area serve-flank" data-seat="opp" data-zone="serve">
+              <img class="card" id="oppServe" alt="對手發球角色">
+              <span class="serve-label">發球</span>
+              <span class="serve-score">5+1=6</span>
+            </div>
+            <div class="set-box">
+              <small>SET</small>
+              <b>2</b>
+              <div class="set-pips"><i></i><i></i><i class="off"></i></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 中線球網與階段列（精簡去冗字＋完全置中） -->
+      <div class="center-status">
+        <div class="message-bubble" id="messageBubble" hidden></div>
+        <div class="net-bar">
+          <span class="status-pill" id="statusText">第 3 球 · 我方</span>
+          <div class="phase-track" id="phaseTrack">
+            <button class="phase" data-phase="serve">發球</button>
+            <span class="phase-sep">|</span>
+            <button class="phase" data-phase="draw">抽牌</button>
+            <span class="phase-sep">›</span>
+            <button class="phase" data-phase="receive">接球</button>
+            <span class="phase-sep">/</span>
+            <button class="phase" data-phase="block">攔網</button>
+            <span class="phase-sep">›</span>
+            <button class="phase" data-phase="toss">舉球</button>
+            <span class="phase-sep">›</span>
+            <button class="phase" data-phase="attack">攻擊</button>
+          </div>
+        </div>
+        <span class="center-note" id="note" role="status">點上方「演出情境」或直接點擊階段列／任一區域測試。</span>
+      </div>
+
+      <!-- 開局致意浮層（單一按鈕給自己按，按完對手自動回應） -->
+      <div class="greeting" id="greeting" hidden>
+        <strong>第一球開打前，向對手致意</strong>
+        <p class="greeting-sub" id="greetingSub">按下後開始第一球發球</p>
+        <div class="greeting-buttons">
+          <button type="button" id="greetSelfBtn" data-greet="self">請多指教！</button>
+        </div>
+      </div>
+
+      <!-- 我方半場（下） -->
+      <section class="player" id="self">
+        <div class="court">
+          <!-- 左翼上下均分：SET（上）＋ 發球（下），跟右翼棄牌／牌庫完全對稱 -->
+          <div class="flank">
+            <div class="set-box">
+              <small>SET</small>
+              <b>2</b>
+              <div class="set-pips"><i></i><i></i><i class="off"></i></div>
+            </div>
+            <div class="serve-area serve-flank" data-seat="self" data-zone="serve">
+              <img class="card" id="selfServe" alt="我方發球角色">
+              <span class="serve-label">發球</span>
+              <span class="serve-score">Guts 2</span>
+            </div>
+          </div>
+
+          <div class="court-rows">
+            <div class="court-grid">
+              <div class="block-row" data-seat="self" data-zone="block">
+                <div class="block-slot"><span class="slot-empty">側攔</span></div>
+                <div class="block-slot" data-seat="self" data-zone="block">
+                  <img class="card" id="selfBlockMid" alt="我方中攔角色">
+                  <span class="number">Guts 1</span>
+                  <span class="zone-label">中攔</span>
+                </div>
+                <div class="block-slot"><span class="slot-empty">側攔</span></div>
+              </div>
+
+              <div class="court-main">
+                <div class="zone" data-seat="self" data-zone="receive">
+                  <img class="card" id="selfReceive" alt="我方接球角色">
+                  <span class="number">Guts 4</span>
+                  <span class="zone-label">接球</span>
+                </div>
+                <div class="zone" data-seat="self" data-zone="toss">
+                  <img class="card" id="selfToss" alt="我方舉球角色">
+                  <span class="number">Guts 3</span>
+                  <span class="zone-label">舉球</span>
+                </div>
+                <div class="zone" data-seat="self" data-zone="attack">
+                  <img class="card" id="selfAttack" alt="我方攻擊角色">
+                  <span class="number">Guts 3</span>
+                  <span class="zone-label">攻擊</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="aux-row" id="selfAux">
+              <div class="event-area">
+                <div class="aux-left"><img class="card" id="selfEvent" alt="我方事件區"><span>Event</span></div>
+                <span class="event-count">2 張</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flank">
+            <div class="side-pile drop-pile" id="selfDrop">
+              <img class="card" id="selfDropCard" alt="我方棄牌區頂牌">
+              <span>棄牌 <b id="selfDropN">4</b></span>
+            </div>
+            <div class="side-pile draw-pile" id="selfDeck">
+              <span class="back-card"></span>
+              <span>牌庫 <b id="selfDeckN">18</b></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="self-hand-wrap">
+          <div class="seat-meta">
+            <span class="seat-dot">我</span>
+            <strong>我方</strong>
+            <span class="badge" id="selfStatus">手牌 5 張</span>
+          </div>
+          <div class="hand" id="selfHand" aria-label="我方手牌"></div>
+        </div>
+      </section>
+
+      <!-- 中央技能／動作演出層 -->
+      <div class="cue" id="cue" hidden>
+        <div class="cue-card">
+          <div class="cue-head">
+            <span id="cueSide"></span>
+            <b id="cueTitle"></b>
+          </div>
+          <div class="cue-content" id="cueContent"></div>
+          <div class="cue-foot" id="cueFoot"></div>
+          <div class="cue-actions"><button id="cueClose" type="button">關閉</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右欄：3D 疊放式 Guts ＋ 快捷訊息 -->
+    <aside class="right-panel">
+      <section>
+        <div class="rail-bar">
+          <span>場上 Guts</span>
+          <span class="rail-sub" id="gutsCount">4 張</span>
+        </div>
+        <div class="rail-inner">
+          <div class="guts-meta-bar">
+            <span class="guts-zone-pill rcv" id="gutsZonePill">接球區</span>
+            <span class="guts-seat-text" id="gutsTitle">我方</span>
+          </div>
+          <div class="guts-stack-stage">
+            <div class="guts-stack" id="gutsCards"></div>
+          </div>
+          <p class="guts-hint" id="gutsHint">滑過或點選底牌，可在左側檢視完整單卡</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="rail-bar">
+          <span>快捷訊息</span>
+          <span class="rail-sub">預設字句</span>
+        </div>
+        <div class="rail-inner">
+          <div class="preset-grid" id="presetMessages">
+            <button type="button">請多指教！</button>
+            <button type="button">這球打得好！</button>
+            <button type="button">可惡，差一點！</button>
+            <button type="button">漂亮的接球！</button>
+            <button type="button">再來一球！</button>
+            <button type="button">謝謝對戰！</button>
+          </div>
+          <div class="chat-feed" id="chatFeed">
+            <div>對手：這球打得好！</div>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- 演出情境抽屜 -->
+    <aside class="controls" id="demoControls" hidden>
+      <h2>演出情境測試</h2>
+      <p>點擊以下情境預覽動畫與資訊邊界；抽牌（①／②）只走飛牌進手牌動畫，不再跳中央大窗。</p>
+      <div class="control-list" id="scenarios">
+        <button class="scenario" data-demo="greeting">⓪ 開局互相致意 <small>點擊「請多指教！」，對手回應後開球</small></button>
+        <button class="scenario" data-demo="opponentDraw">① 對手抽牌 <small>牌背飛進對方手牌，不跳中央窗</small></button>
+        <button class="scenario" data-demo="selfDraw">② 我方抽牌 <small>飛進手牌亮起並同步左欄詳卡</small></button>
+        <button class="scenario" data-demo="skill">③ 角色技能發動 <small>斜切橫幅＋中央單卡展示</small></button>
+        <button class="scenario" data-demo="opponentRetrieve">④ 對手公開回收 <small>顯示從棄牌區拿回哪張牌</small></button>
+        <button class="scenario" data-demo="discard">⑤ 棄牌／回收棄牌 <small>卡面可追蹤，進手牌後隱藏</small></button>
+        <button class="scenario" data-demo="drawThree">⑥ 抽三挑選（有展示） <small>可公開的結果翻面提示</small></button>
+        <button class="scenario" data-demo="physical">⑦ 物理攻擊（隱藏） <small>對手只見牌背、數量與去向</small></button>
+      </div>
+      <label class="options">
+        <input type="checkbox" id="playerView">
+        切到當事人視角看私人選牌（測試 ⑥／⑦）
+      </label>
+      <div class="legend">左欄顯示完整屬性與五色數值；右上以疊放式檢視每區 Guts 底牌。</div>
+    </aside>
+  </div>
+</main>
+
 <script>
-const assets={akagi:'P02-035.d17cec454c113380.webp',miya:'P04-068.8a336b5f38dbacc5.webp',suga:'P04-011.ab148ae8b68f6cec.webp',event:'P02-089.1f050053360941c1.webp',search:'P03-080.382f3575502bf54f.webp',physical:'D02-012.6242a5f5b5a07a64.webp',hinata:'P01-002.ac862facb4aecea4.webp',other:'P02-018.0ac9c210af08cb9c.webp'};
-const src=key=>'./break-v9.5/img/render/thumb/'+assets[key],$=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));let run=0,step='receive',seat='self',rally=3,hand={self:5,opp:5},deck={self:18,opp:18},drop={self:4,opp:3};
-const info={akagi:['赤木 路成','接球角色','接球區的角色。此處示範點選牌面檢視。'],miya:['宮 侑','角色','可在單卡區檢視卡面與技能文字。'],suga:['菅原 孝支','舉球角色','此處為單卡介紹的佔位說明。'],event:['どや俺の仲間すごいやろって もっと言いたかったわ','事件卡','從棄牌區回收指定角色。'],search:['探せ','事件卡','支付各區 Guts 後回收 Event 區卡片。'],physical:['物理攻擊','事件卡','查看與安排牌庫卡片。未公開的牌保持背面。'],hinata:['日向 翔陽','攻擊角色','技能發動時，來源卡可在中央展示。'],other:['示意角色','角色','公開移動的卡片會顯示卡面與去向。']};
-for(const [id,key] of Object.entries({oppReceive:'akagi',oppToss:'miya',oppAttack:'hinata',selfReceive:'akagi',selfToss:'suga',selfAttack:'hinata',selfDropCard:'other',oppDropCard:'miya',oppEvent:'search',selfEvent:'event'})){$(id).src=src(key);$(id).dataset.cardKey=key;}
-for(const s of ['opp','self']){const x=document.createElement('div');x.className='serve-area';x.dataset.seat=s;x.dataset.zone='serve';x.innerHTML='<img class="card" data-card-key="miya" src="'+src('miya')+'" alt="發球角色">發球區 · Guts 1';$(s+'Aux').prepend(x)}
-function card(key,extra=''){return '<img class="card '+extra+'" data-card-key="'+key+'" src="'+src(key)+'" alt="'+info[key][0]+'">'}
-function hands(){for(const s of ['self','opp']){$(s+'Hand').innerHTML=Array.from({length:Math.min(hand[s],10)},(_,i)=>s==='opp'?'<span class="back-card" aria-label="隱藏手牌"></span>':card(['event','search','akagi','hinata','other','miya'][i%6])).join('');$(s+'Status').textContent='手牌 '+hand[s]+' 張';$(s+'DeckN').textContent=deck[s];$(s+'DropN').textContent=drop[s]}}
-function phase(p,s='self'){step=p;seat=s;for(const el of document.querySelectorAll('.phase'))el.classList.toggle('active',el.dataset.phase===p);for(const el of document.querySelectorAll('.zone,.serve-area'))el.classList.toggle('active',el.dataset.zone===p&&el.dataset.seat===s);for(const el of document.querySelectorAll('.draw-pile'))el.classList.toggle('active',p==='draw'&&el.closest('.player').id===s);for(const el of document.querySelectorAll('.block-row'))el.classList.toggle('active',p==='block'&&el.dataset.seat===s);$('statusText').textContent='第 '+rally+' 球 · '+(s==='self'?'我方':'對手')+({serve:'發球',draw:'抽牌',receive:'接球',block:'攔網',toss:'舉球',attack:'攻擊'}[p]||p)+'階段';$('note').textContent=p==='draw'?'抽牌時：雙方看見動作，抽到的牌僅持有人可見。':p==='block'?'攔網或接球由當事人選擇。':'橘框與箭頭提示目前要操作的區域。'}
-function cue(title,side,content,foot){$('cue').classList.toggle('cue-choice',content.includes('cue-choices'));$('cueTitle').textContent=title;$('cueSide').textContent=side;$('cueContent').innerHTML=content;$('cueFoot').textContent=foot;$('cue').hidden=false}function closeCue(){$('cue').hidden=true;$('cue').classList.remove('cue-choice')}$('cueClose').onclick=closeCue;
-async function fly(from,to,key,face=false){const a=$(from).getBoundingClientRect(),b=$(to).getBoundingClientRect(),el=document.createElement('div');el.className='flying';el.style.left=(a.left+a.width/2-27)+'px';el.style.top=(a.top+a.height/2-39)+'px';el.innerHTML=face?card(key):'<span class="back-card" style="display:block;width:100%;height:100%"></span>';document.body.append(el);await sleep(35);el.style.transform='translate('+(b.left+b.width/2-a.left-a.width/2)+'px,'+(b.top+b.height/2-a.top-a.height/2)+'px) rotate(9deg)';el.style.opacity='.25';await sleep(800);el.remove()}
-function selected(demo){for(const b of document.querySelectorAll('.scenario'))b.setAttribute('aria-pressed',b.dataset.demo===demo?'true':'false')}
-async function drawCard(s){phase('draw',s);$('note').textContent=(s==='self'?'我方':'對手')+'抽 1 張；雙方同步看見牌背移動。';await fly(s+'Deck',s+'Hand','other');deck[s]--;hand[s]++;hands();cue('抽牌 +1','雙方可見',s==='self'?card('other')+'<div class="cue-copy"><strong>我方抽牌</strong><p>我方會看到抽到的卡面；對手只看到抽牌動作與手牌張數增加。</p></div>':'<span class="back-card" style="display:block;width:94px;height:136px;flex:none"></span><div class="cue-copy"><strong>對手抽牌</strong><p>你能看見牌庫移動到對手手牌，但不會知道抽到哪張。</p></div>','範例：公開動作、私人卡面。')}
-async function scenario(which){const token=++run;closeCue();selected(which);if(which==='opponentDraw'||which==='selfDraw'){await drawCard(which==='selfDraw'?'self':'opp');return}if(which==='skill'){phase('attack','opp');cue('登場時技能','雙方可見',card('hinata')+'<div class="cue-copy"><strong>對手 · 日向翔陽</strong><p>角色卡放大於中央；顯示技能發動、來源與結算摘要。此處可接續顯示數值變化。</p></div>','技能開始及結算會各顯示一次；不透露手牌或未公開選項。');return}if(which==='opponentRetrieve'){phase('draw','opp');$('note').textContent='對手從棄牌區回收公開卡片。';await fly('oppDrop','oppHand','miya',true);if(token!==run)return;drop.opp=Math.max(0,drop.opp-1);hand.opp++;hands();cue('公開回收 · 宮侑','雙方可見',card('miya')+'<div class="cue-copy"><strong>棄牌區 → 對手手牌</strong><p>公開區域回收的牌會在中央展示卡面與卡名；進入手牌後，牌桌只顯示背面。</p></div>','公開資訊會留下文字紀錄，可回查卡號。');return}if(which==='discard'){phase('receive','self');$('note').textContent='我方棄牌，隨後由棄牌區回收。';await fly('selfHand','selfDrop','event',true);if(token!==run)return;hand.self=Math.max(0,hand.self-1);drop.self++;$('selfDropCard').src=src('event');hands();cue('棄置 · どや俺の仲間すごいやろって…','雙方可見',card('event')+'<div class="cue-copy"><strong>我方手牌 → 棄牌區</strong><p>公開卡面，並顯示移動方向。按下方按鈕接著預覽從棄牌區回收。</p></div>','回收前，卡片持續可在棄牌區查看。');const b=document.createElement('button');b.textContent='接著看回收';b.onclick=async()=>{closeCue();await fly('selfDrop','selfHand','event',true);drop.self--;hand.self++;hands();cue('從棄牌區回收','雙方可見',card('event')+'<div class="cue-copy"><strong>棄牌區 → 我方手牌</strong><p>公開卡片顯示卡名，移動完成後交回持有人手牌。</p></div>','對方同樣看得到這張被回收的公開卡。')};$('cue').querySelector('.cue-actions').prepend(b);return}if(which==='drawThree'||which==='physical'){phase(which==='physical'?'attack':'draw','self');const hidden=which==='physical',privateView=$('playerView').checked;const keys=['akagi','other','miya'];cue(hidden?'物理攻擊 · 查看 3 張':'抽三挑一 · 查看 3 張',privateView?'當事人可見選牌':'對手只見背面','<div class="cue-copy" style="width:100%;text-align:center"><strong>'+(hidden?'從牌庫查看三張，依效果選擇':'從牌庫抽三張，選擇一張')+'</strong><p>'+(privateView?'目前是當事人視角，可以看見自己選的卡。':'目前是對手視角，選擇完成前只顯示背面與張數。')+'</p><div class="cue-choices">'+keys.map((k,i)=>'<button type="button" data-pick="'+i+'" aria-label="選第 '+(i+1)+' 張">'+(privateView?card(k):'<span class="back-card"></span>')+'</button>').join('')+'</div><small class="subtle">點選其中一張，查看結算提示</small></div>','示範用的卡片與選擇結果；實際公開程度由卡片效果決定。');for(const b of $('cue').querySelectorAll('[data-pick]'))b.onclick=()=>{const k=keys[+b.dataset.pick];cue(hidden?'卡片已依順序放回牌庫':'挑選結果',hidden?'對手只見背面':'雙方可見',hidden?'<span class="back-card" style="display:block;width:94px;height:136px;flex:none"></span><div class="cue-copy"><strong>不公開卡面</strong><p>對手只看到已選一張、其餘牌放回牌庫底的順序提示，不顯示三張內容。</p></div>':card(k)+'<div class="cue-copy"><strong>展示選中的牌</strong><p>效果要求公開時，選中的卡面與卡名會顯示給雙方；未公開的其餘卡仍保持背面。</p></div>',hidden?'隱藏資訊持續遮蓋；只顯示可公開的數量與去向。':'抽牌與選牌會分段呈現，避免漏看結果。')};return}}
-function inspectCard(key,where='場上卡片'){$('inspectImage').src=src(key);$('inspectImage').dataset.cardKey=key;$('inspectTitle').textContent=info[key][0];$('inspectText').textContent=info[key][2];$('inspectMeta').textContent=info[key][1]+' · '+where}
-const guts={opp:{receive:['other','akagi'],toss:['miya'],attack:['hinata','other']},self:{receive:['akagi','other','hinata'],toss:['suga','miya'],attack:['hinata','other']}};
-function showGuts(s,z){const keys=guts[s]?.[z]||['miya'];$('gutsTitle').textContent=(s==='self'?'我方':'對手')+' · '+({receive:'接球',toss:'舉球',attack:'攻擊',serve:'發球'}[z]||z)+'區 Guts（'+keys.length+' 張）';$('gutsCards').innerHTML=keys.map((key,i)=>'<button type="button" data-guts-key="'+key+'" aria-label="檢視第 '+(i+1)+' 張 Guts：'+info[key][0]+'">'+card(key)+'</button>').join('');$('gutsHint').textContent='由底到上排列；點卡片在左側看單卡。'}
-let greetingSet=new Set(),bubbleTimer;function bubble(who,message){const el=$('messageBubble');el.textContent=who+'：'+message;el.hidden=false;clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>el.hidden=true,3400);const row=document.createElement('div');row.textContent=who+'：'+message;$('chatFeed').prepend(row);while($('chatFeed').children.length>4)$('chatFeed').lastElementChild.remove()}
-function startGreeting(){++run;closeCue();selected('greeting');rally=1;greetingSet=new Set();$('greeting').hidden=false;for(const b of $('greeting').querySelectorAll('button')){b.disabled=false;b.textContent=(b.dataset.greet==='self'?'我方':'對手')+' · 請多指教'}phase('serve','self');$('statusText').textContent='第 1 球 · 等待雙方致意';$('note').textContent='雙方完成調度；兩邊都按完「請多指教」才開始發球。'}
-for(const b of $('greeting').querySelectorAll('button'))b.onclick=()=>{if(greetingSet.has(b.dataset.greet))return;greetingSet.add(b.dataset.greet);b.disabled=true;b.textContent=(b.dataset.greet==='self'?'我方':'對手')+' · 已致意';bubble(b.dataset.greet==='self'?'我方':'對手','請多指教！');if(greetingSet.size===2){$('greeting').hidden=true;phase('serve','self');$('note').textContent='雙方已致意，現在開始第一球發球。'}};
-document.querySelectorAll('.zone,.serve-area').forEach(el=>{el.tabIndex=0;const open=()=>{showGuts(el.dataset.seat,el.dataset.zone);const face=el.querySelector('[data-card-key]');if(face)inspectCard(face.dataset.cardKey,(el.dataset.seat==='self'?'我方':'對手')+' · '+el.dataset.zone+'區');};el.addEventListener('click',open);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}})});
-$('gutsCards').onclick=e=>{const b=e.target.closest('[data-guts-key]');if(b)inspectCard(b.dataset.gutsKey,'Guts 底牌')};document.addEventListener('click',e=>{const c=e.target.closest('[data-card-key]');if(c&&!c.closest('#gutsCards'))inspectCard(c.dataset.cardKey,c.closest('.hand')?'我方手牌':c.closest('.drop-pile')?'棄牌區':'公開卡片')});
-$('presetMessages').onclick=e=>{const b=e.target.closest('button');if(b)bubble('我方',b.textContent)};
-document.querySelectorAll('.phase').forEach(b=>b.onclick=()=>{++run;closeCue();$('greeting').hidden=true;rally=3;selected('');phase(b.dataset.phase)});
-document.querySelectorAll('.scenario').forEach(b=>b.onclick=()=>{$('demoControls').hidden=true;$('demoToggle').setAttribute('aria-expanded','false');if(b.dataset.demo==='greeting')startGreeting();else{$('greeting').hidden=true;rally=3;scenario(b.dataset.demo)}});
-$('playerView').onchange=()=>{const active=document.querySelector('.scenario[aria-pressed="true"]')?.dataset.demo;if(active==='drawThree'||active==='physical')scenario(active)};
-$('demoToggle').onclick=()=>{const el=$('demoControls');el.hidden=!el.hidden;$('demoToggle').setAttribute('aria-expanded',String(!el.hidden))};document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>{document.body.dataset.panel=b.dataset.panel});hands();showGuts('self','receive');inspectCard('hinata');startGreeting();
-</script></body></html>
+const assets={
+  akagi:'P02-035.d17cec454c113380.webp',
+  miya:'P04-068.8a336b5f38dbacc5.webp',
+  suga:'P04-011.ab148ae8b68f6cec.webp',
+  event:'P02-089.1f050053360941c1.webp',
+  search:'P03-080.382f3575502bf54f.webp',
+  physical:'D02-012.6242a5f5b5a07a64.webp',
+  hinata:'P01-002.ac862facb4aecea4.webp',
+  other:'P02-018.0ac9c210af08cb9c.webp'
+};
+const src=key=>'./break-v9.5/img/render/thumb/'+assets[key];
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let run=0,step='receive',seat='self',rally=3,hand={self:5,opp:5},deck={self:18,opp:18},drop={self:4,opp:3};
+let selfHandKeys=['event','search','akagi','hinata','miya'];
+
+/* 完整真實卡片資訊（對照 card-library.json / cards.json） */
+const info={
+  hinata:{
+    code:'HV-P01-002', name:'日向 翔陽',
+    timing:'登場', zoneTag:'攻擊區', zoneCls:'atk',
+    school:'烏野', schoolColor:'#e0681e', pos:'MB', type:'角色', year:'1年',
+    stats:[2,3,1,0,1],
+    effect:'支付 3 [guts:Guts] 發動。此角色的 [atk:攻擊] 值 +4；對手下回合中，原始 [rcv:接球] 值 6 以上的角色無法於 [rcv:接球] 區登場。'
+  },
+  suga:{
+    code:'HV-P04-011', name:'菅原 孝支',
+    timing:'登場', zoneTag:'舉球區', zoneCls:'tos',
+    school:'烏野', schoolColor:'#e0681e', pos:'S', type:'角色', year:'3年',
+    stats:[0,0,0,1,0],
+    effect:'於 [tos:舉球] 區登場時可發動支援效果，強化同隊烏野角色本回合的進攻與連動節奏。'
+  },
+  akagi:{
+    code:'HV-P02-035', name:'小作 裕渡',
+    timing:'手牌', zoneTag:'接球階段', zoneCls:'rcv',
+    school:'稻荷崎', schoolColor:'#8b1e2d', pos:'WS', type:'角色', year:'2年',
+    stats:[3,0,0,0,0],
+    effect:'從手牌棄置此卡至 [drop:棄牌區]：選擇自己 1 名稻荷崎角色，本回合 [rcv:接球] 值 +2。'
+  },
+  miya:{
+    code:'HV-P04-068', name:'宮 侑',
+    timing:'登場', zoneTag:'舉球區', zoneCls:'tos',
+    school:'稻荷崎', schoolColor:'#8b1e2d', pos:'S', type:'角色', year:'2年',
+    stats:[3,1,0,1,1],
+    effect:'兼備強 [srv:發球] 與靈活 [tos:舉球] 組織能力；登場時可配合稻荷崎同伴與 [guts:Guts] 觸發連段加成。'
+  },
+  other:{
+    code:'HV-P02-018', name:'宮 侑',
+    timing:'基本', zoneTag:'無技能角色', zoneCls:'basic',
+    school:'稻荷崎', schoolColor:'#8b1e2d', pos:'S', type:'角色', year:'2年',
+    stats:[2,1,1,2,3],
+    effect:'無額外技能文字的高數值角色，具備優秀的基礎 [tos:舉球] 與 [atk:攻擊] 數值。'
+  },
+  event:{
+    code:'HV-P02-089', name:'どや俺の仲間すごいやろって…',
+    timing:'事件', zoneTag:'Event', zoneCls:'evt',
+    school:'稻荷崎', schoolColor:'#8b1e2d', pos:'—', type:'事件', year:'—',
+    stats:null,
+    effect:'從自己的 [drop:棄牌區] 將最多各 1 張「宮侑」、「宮治」、「宮兄弟」加入手牌；若合計加入 3 張，棄置 1 張手牌至 [drop:棄牌區]。'
+  },
+  search:{
+    code:'HV-P03-080', name:'探せ',
+    timing:'事件', zoneTag:'Event', zoneCls:'evt',
+    school:'烏野', schoolColor:'#e0681e', pos:'—', type:'事件', year:'—',
+    stats:null,
+    effect:'支付場上指定數量的 [guts:Guts] 後，回收 Event 區的關鍵卡片以延續攻防資源。'
+  },
+  physical:{
+    code:'HV-D02-012', name:'物理攻擊',
+    timing:'事件', zoneTag:'Event', zoneCls:'evt',
+    school:'音駒', schoolColor:'#c82333', pos:'—', type:'事件', year:'—',
+    stats:null,
+    effect:'抽 1 張卡。檢視牌庫頂 3 張，公開 1 張「灰羽列夫」或「犬岡走」加入手牌，其餘以任意順序置於牌庫底。'
+  }
+};
+
+function formatEffect(raw){
+  return raw.replace(/\[(atk|tos|rcv|srv|guts|drop):([^\]]+)\]/g,'<span class="kw $1">$2</span>');
+}
+
+for(const [id,key] of Object.entries({
+  oppReceive:'akagi',oppToss:'miya',oppAttack:'hinata',oppServe:'miya',oppEvent:'search',oppDropCard:'miya',
+  selfReceive:'akagi',selfToss:'suga',selfAttack:'hinata',selfBlockMid:'other',selfServe:'miya',selfEvent:'event',selfDropCard:'other'
+})){
+  $(id).src=src(key);
+  $(id).dataset.cardKey=key;
+}
+
+function card(key,extra=''){
+  return '<img class="card '+extra+'" data-card-key="'+key+'" src="'+src(key)+'" alt="'+info[key].name+'">';
+}
+
+function hands(highlightSeat=null){
+  // 對手手牌（只顯示官方牌背）
+  const oppCount=Math.min(hand.opp,10);
+  $('oppHand').innerHTML=Array.from({length:oppCount},(_,i)=>
+    '<span class="back-card'+(highlightSeat==='opp'&&i===oppCount-1?' just-drawn':'')+'" aria-label="隱藏手牌"></span>'
+  ).join('');
+  // 我方手牌
+  const selfShow=selfHandKeys.slice(-10);
+  $('selfHand').innerHTML=selfShow.map((k,i)=>
+    card(k, highlightSeat==='self'&&i===selfShow.length-1 ? 'just-drawn' : '')
+  ).join('');
+  $('selfStatus').textContent='手牌 '+hand.self+' 張';
+  $('oppStatus').textContent='手牌 '+hand.opp+' 張';
+  $('selfDeckN').textContent=deck.self;
+  $('oppDeckN').textContent=deck.opp;
+  $('selfDropN').textContent=drop.self;
+  $('oppDropN').textContent=drop.opp;
+}
+
+/* 中線狀態：拿掉重複的「〇〇階段」，只留「第 N 球 · 我方／對手」並置中 */
+function phase(p,s='self'){
+  step=p;seat=s;
+  for(const el of document.querySelectorAll('.phase')) el.classList.toggle('active',el.dataset.phase===p);
+  for(const el of document.querySelectorAll('.zone,.serve-area')) el.classList.toggle('active',el.dataset.zone===p&&el.dataset.seat===s);
+  for(const el of document.querySelectorAll('.draw-pile')) el.classList.toggle('active',p==='draw'&&el.closest('.player').id===s);
+  for(const el of document.querySelectorAll('.block-row')) el.classList.toggle('active',p==='block'&&el.dataset.seat===s);
+  $('statusText').textContent='第 '+rally+' 球 · '+(s==='self'?'我方':'對手');
+  $('note').textContent=
+    p==='draw' ? '抽牌時：雙方看見牌背移入手牌，抽到的卡面僅本人可見。' :
+    p==='block' ? '攔網或接球由防守方選擇。' :
+    '橘框與小箭頭提示目前可操作的區域；點任一區域可在右上檢視疊放 Guts。';
+}
+
+function cue(title,side,content,foot){
+  $('cue').classList.toggle('cue-choice',content.includes('cue-choices'));
+  $('cueTitle').textContent=title;
+  $('cueSide').textContent=side;
+  $('cueContent').innerHTML=content;
+  $('cueFoot').textContent=foot;
+  $('cue').hidden=false;
+}
+function closeCue(){
+  $('cue').hidden=true;
+  $('cue').classList.remove('cue-choice');
+  const actions=$('cue').querySelector('.cue-actions');
+  actions.innerHTML='<button id="cueClose" type="button">關閉</button>';
+  $('cueClose').onclick=closeCue;
+}
+$('cueClose').onclick=closeCue;
+
+async function fly(from,to,key,face=false){
+  const a=$(from).getBoundingClientRect(),b=$(to).getBoundingClientRect();
+  const el=document.createElement('div');
+  el.className='flying';
+  el.style.left=(a.left+a.width/2-27)+'px';
+  el.style.top=(a.top+a.height/2-38)+'px';
+  el.innerHTML=face?card(key):'<span class="back-card" style="width:100%;height:100%"></span>';
+  document.body.append(el);
+  await sleep(30);
+  el.style.transform='translate('+(b.left+b.width/2-a.left-a.width/2)+'px,'+(b.top+b.height/2-a.top-a.height/2)+'px) rotate(6deg)';
+  el.style.opacity='.28';
+  await sleep(680);
+  el.remove();
+}
+
+function selected(demo){
+  for(const b of document.querySelectorAll('.scenario'))
+    b.setAttribute('aria-pressed',b.dataset.demo===demo?'true':'false');
+}
+
+/* ① 與 ② 抽牌：只走順暢飛牌進手牌動畫＋手牌彈入高光（我方同步更新左欄詳卡），不再跳中央彈窗！ */
+async function drawCard(s){
+  const token=run;
+  phase('draw',s);
+  $('note').textContent=(s==='self'?'我方':'對手')+'從牌庫抽 1 張牌…';
+  await fly(s+'Deck',s+'Hand','other',false);
+  if(token!==run)return;
+  deck[s]=Math.max(0,deck[s]-1);
+  hand[s]++;
+  if(s==='self'){
+    const drawnKey=['other','suga','hinata','miya'][hand.self%4];
+    selfHandKeys.push(drawnKey);
+    hands('self');
+    inspectCard(drawnKey);
+    $('note').textContent='我方抽到「'+info[drawnKey].name+'」，已加入手牌並同步顯示於左側單卡區。';
+  }else{
+    hands('opp');
+    $('note').textContent='對手抽了 1 張牌（雙方可見牌背移入手牌，不公開卡面）。';
+  }
+}
+
+async function scenario(which){
+  const token=++run;
+  closeCue();selected(which);
+  if(which==='opponentDraw'||which==='selfDraw'){
+    await drawCard(which==='selfDraw'?'self':'opp');return;
+  }
+  if(which==='skill'){
+    phase('attack','opp');
+    inspectCard('hinata');
+    cue('登場時技能','對手',card('hinata'),'');
+    return;
+  }
+  if(which==='opponentRetrieve'){
+    phase('draw','opp');
+    $('note').textContent='對手從棄牌區公開回收卡片。';
+    await fly('oppDrop','oppHand','miya',true);
+    if(token!==run)return;
+    drop.opp=Math.max(0,drop.opp-1);hand.opp++;hands('opp');
+    inspectCard('miya');
+    cue('公開回收 · 宮侑','雙方可見',card('miya'),'');
+    return;
+  }
+  if(which==='discard'){
+    phase('receive','self');
+    $('note').textContent='我方棄牌至棄牌區，隨後可預覽回收動畫。';
+    await fly('selfHand','selfDrop','event',true);
+    if(token!==run)return;
+    hand.self=Math.max(0,hand.self-1);
+    if(selfHandKeys.length>1) selfHandKeys.pop();
+    drop.self++;$('selfDropCard').src=src('event');hands();
+    inspectCard('event');
+    cue('棄置事件卡','我方 → 棄牌區',card('event'),'');
+    const b=document.createElement('button');
+    b.textContent='接著看回收';
+    b.onclick=async()=>{
+      closeCue();
+      await fly('selfDrop','selfHand','event',true);
+      drop.self=Math.max(0,drop.self-1);hand.self++;selfHandKeys.push('event');hands('self');
+      cue('從棄牌區回收','雙方可見',card('event'),'');
+    };
+    $('cue').querySelector('.cue-actions').prepend(b);
+    return;
+  }
+  if(which==='drawThree'||which==='physical'){
+    phase(which==='physical'?'attack':'draw','self');
+    const hidden=which==='physical',privateView=$('playerView').checked;
+    const keys=['akagi','other','miya'];
+    cue(
+      hidden?'物理攻擊 · 查看 3 張':'抽三挑一 · 查看 3 張',
+      privateView?'當事人視角':'對手視角',
+      '<div class="cue-copy"><strong>'+(hidden?'從牌庫查看三張，依效果選擇':'從牌庫抽三張，挑選一張')+'</strong><p>'+(privateView?'目前為當事人視角，可看見候選卡面。':'目前為對手視角，結算前僅顯示官方牌背與張數。')+'</p><div class="cue-choices">'+keys.map((k,i)=>'<button type="button" data-pick="'+i+'" aria-label="選第 '+(i+1)+' 張">'+(privateView?card(k):'<span class="back-card"></span>')+'</button>').join('')+'</div><small>點選其中一張查看結算提示</small></div>',
+      ''
+    );
+    for(const b of $('cue').querySelectorAll('[data-pick]')) b.onclick=()=>{
+      const k=keys[+b.dataset.pick];
+      closeCue();
+      if(hidden){
+        cue('已依順序放回牌庫','對手僅見牌背','<span class="back-card"></span>','');
+      }else{
+        inspectCard(k);
+        cue('公開挑選結果','雙方可見',card(k),'');
+      }
+    };
+  }
+}
+
+/* 左欄詳卡更新（參考圖完整結構） */
+function inspectCard(key){
+  const item=info[key];
+  if(!item)return;
+  $('inspectTitle').textContent=item.code+' · '+item.name;
+  $('inspectImage').src=src(key);
+  $('inspectImage').dataset.cardKey=key;
+  $('inspectTags').innerHTML=
+    '<span class="tag-timing">'+item.timing+'</span>'+
+    '<span class="tag-zone '+item.zoneCls+'">'+item.zoneTag+'</span>';
+  $('inspectText').innerHTML=formatEffect(item.effect);
+  $('inspectSpecRows').innerHTML=
+    '<div class="spec-cell"><span class="spec-k"><b>所屬</b><small>SCHOOL</small></span><span class="spec-v school" style="background:'+item.schoolColor+'">'+item.school+'</span></div>'+
+    '<div class="spec-cell"><span class="spec-k"><b>位置</b><small>POS</small></span><span class="spec-v pos">'+item.pos+'</span></div>'+
+    '<div class="spec-cell"><span class="spec-k"><b>類別</b><small>TYPE</small></span><span class="spec-v type">'+item.type+'</span></div>'+
+    '<div class="spec-cell"><span class="spec-k"><b>學年</b><small>YEAR</small></span><span class="spec-v year">'+item.year+'</span></div>';
+  const sEl=$('inspectStats');
+  if(item.stats){
+    sEl.className='stat-strip';
+    const meta=[['發球','s-srv'],['攔網','s-blk'],['接球','s-rcv'],['舉球','s-tos'],['攻擊','s-atk']];
+    sEl.innerHTML=meta.map(([lb,cls],i)=>'<div class="stat-cell '+cls+'"><span>'+lb+'</span><i>'+item.stats[i]+'</i></div>').join('');
+  }else{
+    sEl.className='stat-strip is-event';
+    sEl.textContent='EVENT CARD · 事件卡無基礎數值';
+  }
+}
+
+/* 右上立體疊放式 Guts（參考圖「山の中身」） */
+const guts={
+  opp:{
+    receive:['akagi','other'],
+    toss:['miya','other','akagi','hinata','suga'],
+    attack:['hinata','miya','other'],
+    serve:['miya','akagi']
+  },
+  self:{
+    receive:['akagi','other','hinata','suga'],
+    toss:['suga','miya','akagi'],
+    attack:['hinata','other','miya'],
+    block:['other'],
+    serve:['miya','other']
+  }
+};
+
+const zoneMeta={
+  receive:['接球區','rcv'],
+  toss:['舉球區','tos'],
+  attack:['攻擊區','atk'],
+  block:['攔網區','srv'],
+  serve:['發球區','srv']
+};
+
+function showGuts(s,z){
+  const keys=guts[s]?.[z]||['miya','other'];
+  const [zLabel,zCls]=zoneMeta[z]||['發球區','srv'];
+  $('gutsCount').textContent=keys.length+' 張';
+  $('gutsZonePill').textContent=zLabel;
+  $('gutsZonePill').className='guts-zone-pill '+zCls;
+  $('gutsTitle').textContent=(s==='self'?'我方':'對手');
+
+  // 完整 5:7 直式卡片依等角方向側放疊堆（第 1 張在最上層，向下整齊對齊疊放）
+  const stepY=keys.length>5?20:24;
+  const stackH=118+(keys.length-1)*stepY;
+  const wrap=$('gutsCards');
+  wrap.style.height=stackH+'px';
+  const matTop=(keys.length-1)*stepY-10;
+  wrap.innerHTML=
+    '<div class="guts-base-mat '+zCls+'" style="top:'+matTop+'px"></div>'+
+    keys.map((key,i)=>{
+      const topPx=i*stepY;
+      const zIdx=keys.length-i;
+      return '<button type="button" class="guts-layer'+(i===0?' is-top':'')+'" data-guts-key="'+key+'" style="top:'+topPx+'px;z-index:'+zIdx+'" aria-label="檢視第 '+(i+1)+' 張 Guts：'+info[key].name+'">'+
+        '<span class="guts-layer-num">'+(i+1)+'</span>'+
+        '<span class="guts-layer-card"><img src="'+src(key)+'" alt="'+info[key].name+'"></span>'+
+      '</button>';
+    }).join('');
+  $('gutsHint').textContent='由上到下排序 · 滑過或點擊抽出並於左欄查看';
+}
+
+let greetingSet=new Set(),bubbleTimer;
+function bubble(who,message){
+  const el=$('messageBubble');
+  el.textContent=who+'：'+message;
+  el.hidden=false;
+  clearTimeout(bubbleTimer);
+  bubbleTimer=setTimeout(()=>el.hidden=true,3200);
+  const row=document.createElement('div');
+  row.textContent=who+'：'+message;
+  $('chatFeed').prepend(row);
+  while($('chatFeed').children.length>5) $('chatFeed').lastElementChild.remove();
+}
+
+function startGreeting(){
+  ++run;closeCue();selected('greeting');rally=1;greetingSet=new Set();
+  $('greeting').hidden=false;
+  const btn=$('greetSelfBtn');
+  btn.disabled=false;
+  btn.textContent='請多指教！';
+  $('greetingSub').textContent='按下後向對手致意，對手回應即開始發球';
+  phase('serve','self');
+  $('statusText').textContent='第 1 球 · 等待致意';
+  $('note').textContent='調度結束；按下「請多指教！」開始第一球。';
+}
+
+$('greetSelfBtn').onclick=async()=>{
+  const token=run;
+  const btn=$('greetSelfBtn');
+  if(btn.disabled)return;
+  btn.disabled=true;
+  btn.textContent='已致意 ✓';
+  $('greetingSub').textContent='等待對手回應…';
+  bubble('我方','請多指教！');
+  await sleep(650);
+  if(token!==run)return;
+  bubble('對手','請多指教！');
+  $('greeting').hidden=true;
+  phase('serve','self');
+  $('note').textContent='雙方已完成致意，開始第一球發球！';
+};
+
+document.querySelectorAll('.zone,.serve-area,.block-slot[data-zone]').forEach(el=>{
+  el.tabIndex=0;
+  const open=()=>{
+    showGuts(el.dataset.seat,el.dataset.zone);
+    const face=el.querySelector('[data-card-key]');
+    if(face) inspectCard(face.dataset.cardKey);
+  };
+  el.addEventListener('click',open);
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
+});
+
+$('gutsCards').onclick=e=>{
+  const b=e.target.closest('[data-guts-key]');
+  if(!b)return;
+  for(const x of $('gutsCards').querySelectorAll('.guts-layer')) x.classList.toggle('selected',x===b);
+  inspectCard(b.dataset.gutsKey);
+};
+$('gutsCards').onmouseover=e=>{
+  const b=e.target.closest('[data-guts-key]');
+  if(b) inspectCard(b.dataset.gutsKey);
+};
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-card-key]');
+  if(c&&!c.closest('#gutsCards')) inspectCard(c.dataset.cardKey);
+});
+$('presetMessages').onclick=e=>{
+  const b=e.target.closest('button');
+  if(b) bubble('我方',b.textContent);
+};
+document.querySelectorAll('.phase').forEach(b=>b.onclick=()=>{
+  ++run;closeCue();$('greeting').hidden=true;rally=3;selected('');phase(b.dataset.phase);
+});
+document.querySelectorAll('.scenario').forEach(b=>b.onclick=()=>{
+  $('demoControls').hidden=true;
+  $('demoToggle').setAttribute('aria-expanded','false');
+  if(b.dataset.demo==='greeting') startGreeting();
+  else{$('greeting').hidden=true;rally=3;scenario(b.dataset.demo);}
+});
+$('playerView').onchange=()=>{
+  const active=document.querySelector('.scenario[aria-pressed="true"]')?.dataset.demo;
+  if(active==='drawThree'||active==='physical') scenario(active);
+};
+$('demoToggle').onclick=()=>{
+  const el=$('demoControls');
+  el.hidden=!el.hidden;
+  $('demoToggle').setAttribute('aria-expanded',String(!el.hidden));
+};
+document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>{
+  document.body.dataset.panel=b.dataset.panel;
+  document.querySelectorAll('[data-panel]').forEach(x=>x.classList.toggle('on',x===b));
+});
+
+hands();
+showGuts('self','receive');
+inspectCard('hinata');
+phase('receive','self');
+</script>
+</body>
+</html>

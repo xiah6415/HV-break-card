@@ -196,10 +196,10 @@ function render(rootEl, request, opts = {}) {
         else if (on) badge = '<span class="hc-badge">✓</span>';
         const c = o.card || { cardNo: '', name: o.label };
         const location=locationLabel(request,o,opts.cardLocation?.(c));
-        return `<div class="hc-item${o.card?'':' hc-nocard'}"><button type="button" class="hc-card${timing?.active&&timing.candidates&&o.card&&(!timing.ids||timing.ids.includes(o.value))?' hc-ready':''}${on ? ' on' : ''}" aria-pressed="${on}" ${readOnlyCards?'disabled':''} data-hc-v="${esc(key(o.value))}">${location?`<small class="hc-zone">${esc(location)}</small>`:''}${c.cardNo ? cardImg(c) : ''}<span class="hc-nm${o.card?.effectiveName&&optionLabel(request,o)!==o.label?' renamed':''}">${esc(optionLabel(request,o))}</span>${o.card?`<small class="hc-code">${esc(o.card.cardNo.replace(/^HV-?/,''))}</small>`:''}${badge}</button>${o.card&&opts.onCard?`<button type="button" class="hc-info" data-hc-info="${esc(o.id)}" aria-label="查看 ${esc(optionLabel(request,o))} 卡片">查卡</button>`:''}</div>`;
+        return `<div class="hc-item${o.card?'':' hc-nocard'}"><button type="button" class="hc-card${timing?.active&&timing.candidates&&o.card&&(!timing.ids||timing.ids.includes(o.value))?' hc-ready':''}${on ? ' on' : ''}" aria-pressed="${on}" ${readOnlyCards?'disabled':''} data-hc-v="${esc(key(o.value))}"${o.card?.cardNo?` data-card="${esc(o.card.cardNo.replace(/^HV-?/,''))}"`:''}>${location?`<small class="hc-zone">${esc(location)}</small>`:''}${c.cardNo ? cardImg(c) : ''}<span class="hc-nm${o.card?.effectiveName&&optionLabel(request,o)!==o.label?' renamed':''}">${esc(optionLabel(request,o))}</span>${o.card?`<small class="hc-code">${esc(o.card.cardNo.replace(/^HV-?/,''))}</small>`:''}${badge}</button>${o.card&&opts.onCard?`<button type="button" class="hc-info" data-hc-info="${esc(o.id)}" aria-label="查看 ${esc(optionLabel(request,o))} 卡片">查卡</button>`:''}</div>`;
       }).join('')}</div>`;
     }
-    return `<div class="hc-opts" role="group">${request.options.map(o => `<button type="button" class="hc-opt${t === 'number' ? ' num' : ''}${sel.value !== undefined && key(sel.value) === key(o.value) ? ' on' : ''}" aria-pressed="${sel.value !== undefined && key(sel.value) === key(o.value)}" data-hc-v="${esc(key(o.value))}">${esc(optionLabel(request,o))}</button>`).join('')}</div>`;
+    return `<div class="hc-opts" role="group">${request.options.map(o => `<button type="button" class="hc-opt${t === 'number' ? ' num' : ''}${sel.value !== undefined && key(sel.value) === key(o.value) ? ' on' : ''}" aria-pressed="${sel.value !== undefined && key(sel.value) === key(o.value)}" data-hc-v="${esc(key(o.value))}" data-opt-val="${esc(String(o.value))}">${esc(optionLabel(request,o))}</button>`).join('')}</div>`;
   }
   function chips() {
     if (t !== 'block' || !sel.picked.length) return '';
@@ -239,14 +239,42 @@ function render(rootEl, request, opts = {}) {
       ${timing?`<div class="hc-timing${timing.active?' ready':''}" role="status">✦ ${esc(timing.label)}</div>`:''}${ctx()}${body()}${chips()}
       <div class="hc-err" role="alert">${esc(sel.error || '')}</div></div>
       <div class="hc-bar">${lossArm?'':`<button type="button" class="hc-go" data-hc-act="go" ${ok ? '' : 'disabled'}>${esc(opts.goLabel || actionLabel(request,sel))}</button>`}${!lossArm && (t === 'cards' || t === 'block') && sel.picked.length ? '<button type="button" class="hc-quiet" data-hc-act="clear">清除</button>' : ''}${loss}</div></div>`;
-    if(opts.actionsRoot){const a=opts.actionsRoot;a.replaceChildren();for(const b of rootEl.querySelectorAll('[data-hc-act]'))if(['loss','lossyes','lossno'].includes(b.dataset.hcAct)||(['turnEnd','lossConfirm'].includes(request.kind)&&b.dataset.hcAct==='go'))a.append(b);a.hidden=!a.childElementCount;}
+    if(opts.actionsRoot){
+      const a=opts.actionsRoot, left=opts.leftActionsRoot||a;
+      a.replaceChildren(); if(left!==a)left.replaceChildren();
+      const moveLeft=b=>left.append(b), moveRight=b=>a.append(b);
+      for(const b of rootEl.querySelectorAll('[data-hc-act]')){
+        if(['loss','lossyes','lossno'].includes(b.dataset.hcAct))moveLeft(b);
+        else if(['turnEnd','lossConfirm'].includes(request.kind)&&b.dataset.hcAct==='go')moveRight(b);
+        else if(opts.midlineActions&&b.dataset.hcAct==='go'&&['ack','drawConfirm','serve','receiver','setter','attacker','event'].includes(request.kind)){
+          if(['serve','receiver','setter','attacker','event'].includes(request.kind)){if(!b.disabled){b.textContent='確認出牌';moveRight(b);}}
+          else moveRight(b);
+        }
+      }
+      if(opts.midlineActions){
+        if(request.kind==='defend'){
+          for(const b of rootEl.querySelectorAll('.hc-opt[data-opt-val]'))moveRight(b);
+        } else if(request.kind==='event'){
+          const skipBtn=rootEl.querySelector('.hc-nocard .hc-card[data-hc-v="null"]');
+          if(skipBtn){skipBtn.classList.add('hc-quiet','ra-skip');moveRight(skipBtn);}
+        } else if(['activate_payment','optional'].includes(request.kind)){
+          for(const b of rootEl.querySelectorAll('.hc-opt[data-opt-val]')){
+            if(b.dataset.optVal==='true')b.classList.add('hc-go');
+            else b.classList.add('hc-quiet');
+            moveRight(b);
+          }
+        }
+      }
+      a.hidden=!a.childElementCount;
+      if(left!==a)left.hidden=!left.childElementCount;
+    }
     rootEl.querySelector('.hc-content').scrollTop=scrollTop;
     if(effectOpen&&rootEl.querySelector('.hc-effect-text'))rootEl.querySelector('.hc-effect-text').open=true;
   }
   function choose(value) { if (done) return; sel = H.toggle(request, sel, value); draw(); opts.onSelection && opts.onSelection(sel); }
   function onClick(e) {
     if (done) return;
-    const b = e.target.closest('button'); if (!b || !(rootEl.contains(b)||opts.actionsRoot?.contains(b))) return;
+    const b = e.target.closest('button'); if (!b || !(rootEl.contains(b)||opts.actionsRoot?.contains(b)||opts.leftActionsRoot?.contains(b))) return;
     const d = b.dataset;
     if (d.hcInfo) { const o=request.options.find(o=>o.id===d.hcInfo); if(o?.card)opts.onCard?.(o.card);return; }
     if (d.hcSrc) { opts.onCard && opts.onCard(request.source); return; }
@@ -254,7 +282,11 @@ function render(rootEl, request, opts = {}) {
     if (d.hcCtr) { sel = H.setCenter(request, sel, JSON.parse(d.hcCtr)); draw();opts.onSelection?.(sel);return; }
     if (d.hcV !== undefined) {
       const value=JSON.parse(d.hcV),skip=request.kind==='event'&&value===null||['optional','activate_payment'].includes(request.kind)&&value===false;
-      if(skip){const answer=H.makeAnswer(request,value),check=H.validate(request,answer);if(!check.ok)return;done=true;opts.onAnswer?.(answer);return;}
+      const midlineQuick=!!opts.midlineActions&&['defend','activate_payment','optional'].includes(request.kind);
+      const quickOpt=!!opts.quickSubmit&&!hasCards&&['single','number'].includes(t);
+      const quickSingleCard=!!opts.quickSubmit&&hasCards&&t==='cards'&&request.input.min<=1&&request.input.max===1&&!request.input.ordered&&!['mulligan','drawResult','revealResult'].includes(request.kind);
+      if(skip||midlineQuick||quickOpt){const answer=H.makeAnswer(request,value),check=H.validate(request,answer);if(!check.ok)return;done=true;opts.onAnswer?.(answer);return;}
+      if(quickSingleCard){const answer=H.makeAnswer(request,[value]),check=H.validate(request,answer);if(!check.ok)return;done=true;opts.onAnswer?.(answer);return;}
       return choose(value);
     }
     switch (d.hcAct) {
@@ -271,8 +303,9 @@ function render(rootEl, request, opts = {}) {
   }
   rootEl.addEventListener('click', onClick);
   opts.actionsRoot?.addEventListener('click',onClick);
+  if(opts.leftActionsRoot&&opts.leftActionsRoot!==opts.actionsRoot)opts.leftActionsRoot.addEventListener('click',onClick);
   draw();
-  return { destroy() { rootEl.removeEventListener('click', onClick);if(opts.actionsRoot){opts.actionsRoot.removeEventListener('click',onClick);opts.actionsRoot.replaceChildren();opts.actionsRoot.hidden=true;} rootEl.innerHTML = ''; }, select: choose, get selection() { return sel; }, get timing() { return timing; } };
+  return { destroy() { rootEl.removeEventListener('click', onClick);if(opts.actionsRoot){opts.actionsRoot.removeEventListener('click',onClick);opts.actionsRoot.replaceChildren();opts.actionsRoot.hidden=true;}if(opts.leftActionsRoot&&opts.leftActionsRoot!==opts.actionsRoot){opts.leftActionsRoot.removeEventListener('click',onClick);opts.leftActionsRoot.replaceChildren();opts.leftActionsRoot.hidden=true;} rootEl.innerHTML = ''; }, select: choose, get selection() { return sel; }, get timing() { return timing; } };
 }
 const api = { render, CSS, describePayment, requestDetail, locationLabel, requestPrompt, optionLabel, timingHint, stepLabel, actionLabel };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BreakChoiceUI = api;

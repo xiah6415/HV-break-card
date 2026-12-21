@@ -13,7 +13,7 @@
    out.push({player,count,cards});
   }return out;
  }
- function create({root:el,img,deckRect}){
+ function create({root:el,img,deckRect,onOwnDraw}){
   let previous=null,coinKey=null,queue=[],active=null,tickTimer=null,timers=new Set(),noticeHoldUntil=0;
   const later=(fn,ms)=>{const id=setTimeout(()=>{timers.delete(id);fn();},ms);timers.add(id);return id;};
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -31,15 +31,18 @@
   function animateDraw(d){
    // The result panel already shows the drawn faces. Never leave a second card strip over it.
    const dock=document.getElementById('dock');if(visible(dock)&&dock.dataset.mode==='modal')return;
-   const box=document.createElement('div');box.className='fx-draw';box.dataset.player='0';box.style.setProperty('--cards',Math.min(d.count,6));box.setAttribute('aria-hidden','true');
-   const rect=deckRect(0),x=rect?rect.x+rect.width/2-innerWidth/2:0,y=rect?rect.y+rect.height/2-innerHeight*.62:0;
+   const mine=d.player===0;
+   const box=document.createElement('div');box.className='fx-draw';box.dataset.player=String(d.player);box.style.setProperty('--cards',Math.min(d.count,6));box.setAttribute('aria-hidden','true');
+   const rect=deckRect(d.player),targetY=mine?innerHeight*.74:innerHeight*.14;
+   const x=rect?rect.x+rect.width/2-innerWidth/2:0,y=rect?rect.y+rect.height/2-targetY:0;
    const count=Math.min(d.count,6);
    for(let i=0;i<count;i++){const card=document.createElement('div');card.className='fx-card';card.style.setProperty('--i',i);card.style.setProperty('--from-x',x+'px');card.style.setProperty('--from-y',y+'px');
-    card.innerHTML='<div class="fx-card-inner"><div class="fx-back">BREAK</div><div class="fx-front"></div></div>';
-    if(d.cards[i])card.querySelector('.fx-front').innerHTML=img(d.cards[i].cardNo.replace(/^HV-?/,''));else card.classList.add('back-only');
+    card.innerHTML='<div class="fx-card-inner"><div class="fx-back" aria-hidden="true"></div><div class="fx-front"></div></div>';
+    if(mine&&d.cards[i])card.querySelector('.fx-front').innerHTML=img(d.cards[i].cardNo.replace(/^HV-?/,''));else card.classList.add('back-only');
     if(i===count-1)card.addEventListener('animationend',e=>{if(e.target===card)box.remove();},{once:false});box.append(card);
    }
-   el.append(box);later(()=>box.remove(),reduced()?300:1450);
+   el.append(box);later(()=>box.remove(),reduced()?300:1250);
+   if(mine&&d.cards[0]?.cardNo&&typeof onOwnDraw==='function')onOwnDraw(d.cards[0].cardNo);
   }
   function tick(){
    tickTimer=null;
@@ -54,7 +57,7 @@
    const job=active?.kind==='fx-negative'?active:queue.find(j=>j.kind==='fx-negative'),merged=new Map(job?.items||[]);for(const i of items)merged.set(i.id,i.text);
    const text='負面效果 · '+[...merged.values()].join('；');if(job){job.items=[...merged];job.text=text;if(job.box){job.box.textContent=text;job.left=2200;sync();}}else{notice(text,'fx-negative',2200);const added=active?.kind==='fx-negative'?active:queue.findLast(j=>j.kind==='fx-negative');if(added)added.items=[...merged];}
   }
-  function showDraw(d){notice((d.player===0?'你':'對手')+'抽了 '+d.count+' 張牌',d.player===0?'fx-own-draw':'fx-opponent-draw',1600,d.player===0?()=>animateDraw(d):null);}
+  function showDraw(d){animateDraw(d);}
   function observe(view){
    if(previous&&(previous.match.id!==view.match.id||view.publicLog.length<previous.publicLog.length||view.match.decisionIndex<previous.match.decisionIndex))reset();
    const draws=drawChanges(previous,view);previous=view;for(const d of draws)showDraw(d);sync();
