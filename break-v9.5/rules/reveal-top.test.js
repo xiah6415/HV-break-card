@@ -18,6 +18,6 @@ for(const parameter of ['serve','block','receive','toss','attack']){
  const f=T.setup(catalog,card('P01-093'),'positive',parameter),{k,target}=f;T.invoke(f);assert.equal(k.parameter(target,parameter),k.card(target).printed.parameters[parameter]+1);const req=k.state.decisions.find(d=>d.request.kind==='parameter').request;assert(req.options.includes('block'),'A printed zero is selectable');
  k.endTurn();k.beginTurn(1,'receive');const event=k.addCard('HV-P01-075',1,'hand'),before=k.snapshot();assert.throws(()=>k.playEvent(event),/forbidden/,'QA1247: a receive Event also bearing attack is forbidden');assert.deepEqual(k.snapshot(),before);k.endTurn();k.beginTurn(0,'receive');assert(k.permission({action:'play_event',player:0,origin:'rule',icons:['receive','attack']}).allowed,'Ban expires');
 }
-// Per-name lock still permits a second Event placement without repeated skills.
-for(const code of ['P01-092','P01-093']){const f=T.setup(catalog,card(code)),{k}=f;T.invoke(f);const second=k.addCard(card(code).card_no,0,'hand'),n=k.state.decisions.length;assert(k.playEvent(second).invalid);assert.equal(k.card(second).zone,'0.event');assert.equal(k.state.decisions.length,n);}
+// Per-name lock rejects the second Event play without changing the hand.
+for(const code of ['P01-092','P01-093']){const f=T.setup(catalog,card(code)),{k}=f;T.invoke(f);const second=k.addCard(card(code).card_no,0,'hand'),before=k.snapshot();assert.throws(()=>k.playEvent(second),/Event skill is invalid/);assert.deepEqual(k.snapshot(),before);}
 console.log('reveal-top/move-result: two node shapes, three cards, staged visible reveal, same-target bonus, all five parameters, negative setters, source departure, duplicate Events, dual-icon ban, expiry and replay passed');

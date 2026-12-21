@@ -617,7 +617,7 @@ class Game {
       if (seen.has(c)) continue; seen.add(c);
       if(!isC(c)&&!sharedRules.eventAllowed(this,p,c,timing))continue;
       if (sharedRules.handles(c)) {
-        if (sharedRules.canPlay(this, p, c, timing)) res.push({card:c,label:nm(c)+(p.ts.used?.[c]?'（技能已失效，僅放入Event區）':'')});
+        if (sharedRules.canPlay(this, p, c, timing)) res.push({card:c,label:nm(c)});
         continue;
       }
       if (this.mode === 'numeric' && library.permission(c)?.kind === 'unapproved') {

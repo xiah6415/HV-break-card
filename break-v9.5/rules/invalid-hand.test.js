@@ -1,7 +1,7 @@
 'use strict';
 /* Claude 巡檢回歸（2026-10-22）：手牌角色技能被失效時不可宣告。
    qa-play seed29（烏野 vs 青葉城西）：岩泉 P04-020 讓對手下回合 [接球][手牌] 技能失效，成田 P02-011 仍被列為可用，
-   使用後核心回 invalid、牌留在手上 → 無限詢問。失效的 Event 仍可打出（QA，見 invalid-live.test.js）。 */
+   使用後核心回 invalid、牌留在手上 → 無限詢問。失效的 Event 也不再列為可打出（見 invalid-live.test.js）。 */
 const assert=require('node:assert/strict'),E=require('../engine'),F=require('./frequent-node-tests'),catalog=require('./data/cards.json'),runtime=require('./runtime-data.json');
 const copy=x=>JSON.parse(JSON.stringify(x));
 function make(selector){

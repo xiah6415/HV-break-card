@@ -27,10 +27,11 @@ for(const c of cards){
 {
  const{k,id,event}=T.setup(catalog,cards.find(c=>c.card_no==='HV-P03-039'));k.state.turn.phase='draw';k.playEvent(event);assert.equal(k.parameter(id,'serve'),k.card(id).printed.parameters.serve);
 }
-// Invalidated Event effects still count as a played Event; character invalidation suppresses the passive.
+// An invalidated Event cannot be played; character invalidation suppresses the passive.
 for(const type of ['event','character']){
- const{k,id,event}=T.setup(catalog,cards.find(c=>c.card_no==='HV-P03-039'));k.resolveProgram({kind:'invalidate_skill',actor:'self',selector:{type},duration:'this_turn'},0,id);k.playEvent(event);
- assert.equal(k.parameter(id,'serve'),type==='event'?k.card(id).printed.parameters.serve+1:6);
+ const{k,id,event}=T.setup(catalog,cards.find(c=>c.card_no==='HV-P03-039'));k.resolveProgram({kind:'invalidate_skill',actor:'self',selector:{type},duration:'this_turn'},0,id);
+ if(type==='event'){const before=k.snapshot();assert.throws(()=>k.playEvent(event),/Event skill is invalid/);assert.deepEqual(k.snapshot(),before);}
+ else {k.playEvent(event);assert.equal(k.parameter(id,'serve'),6);}
 }
 {const{k,id,event}=T.setup(catalog,cards.find(c=>c.card_no==='HV-P02-007')),base=k.parameter(id,'attack');k.playEvent(event);k.resolveProgram({kind:'move_self',destination:'owner.hand'},0,event);k.playEvent(event);assert.equal(k.parameter(id,'attack'),base+10);assert.equal(k.card(event).eventPlaySerial,2);}
 // Isolate the third entry shape from the separately tested P03-047 cap module.

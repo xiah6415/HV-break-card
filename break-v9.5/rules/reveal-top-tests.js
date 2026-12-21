@@ -44,6 +44,7 @@ function testRevealCard(catalog,card){
  const code=I.short(card.card_no);
  for(const mode of ['positive','matching','empty','one','invalid',...(code==='P01-010'?[]:['no_target','no_add'])]){
   const f=setup(catalog,card,mode),{k,id,target,other,shown}=f,before=k.snapshot();
+  if(mode==='invalid'&&code!=='P01-010'){assert.throws(()=>invoke(f),/Event skill is invalid/);assert.deepEqual(k.snapshot(),before);continue;}
   if(code==='P01-093'&&mode==='empty'){assert.throws(()=>invoke(f),/OPEN-EVENT-NO-CHANGE/);assert.deepEqual(k.snapshot(),before);continue;}
   invoke(f);const after=k.snapshot(),revealed=mode!=='invalid'&&!!shown,condition=mode!=='matching'&&revealed;
   assert.equal(after.decisions.slice(before.decisions.length).filter(d=>d.request.kind==='reveal').length,revealed?1:0,code+' '+mode+' player initiates one mandatory reveal');

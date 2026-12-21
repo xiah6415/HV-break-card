@@ -19,8 +19,8 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,1));
  assert(staleNotice);assert.equal(errors.length,0);assert(boards>0);
  const other=new TableSession({...options,seed:1},{onBoard(){},onRequest(){},onNotice(b,d,done){done();},onError(e){throw e;}});other.start();
  if(!other.waiting){const old=other.match.snapshot();other.stop();await tick();assert.deepEqual(other.match.snapshot(),old);}else other.stop();
- // Core availability mirrors the established invalid-hand fix: only Events
- // remain playable while invalidated. No controller loop or payment follows.
+ // Invalidated hand skills are excluded from the playable list.
+ // No controller loop or payment follows.
  const m=new Match(options),k=m._kernel;k.state.match.pending=null;k.state.match.continuation=null;k.state.match.phase='rally';k.state.turn={id:1,player:0,phase:'receive',step:'free'};
  const id=k.addCard('HV-P02-011',0,'hand'),source=k.addCard('HV-D01-009',1,'attack');
  k._run({kind:'invalidate_skill',actor:'opponent',selector:{phase_tags:['receive'],source_zones:['hand']},duration:'this_turn'},k._context(source,1));

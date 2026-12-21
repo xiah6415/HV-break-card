@@ -10,7 +10,7 @@ function make(selector,actor='opponent'){const n={kind:'invalidate_skill',actor,
  }
  for(const code of ['BP-013','P01-078']){
   const {g}=make({type:'event',play_icons_any:['attack']}),p=g.turnP;let asks=0;p.hand=[code];p.area.attack=['D01-001'];g.setRulePhase('atk');p.agent={choose:async()=>{asks++;throw Error('Disabled Event requested a choice');}};
-  assert(g.playable(p,'atk').some(o=>o.card===code),'Disabled skill still permits playing the Event');await g.resolve(p,code,'atk');assert.deepEqual(p.ev,[code]);assert.equal(p.hand.length,0);assert.equal(asks,0);assert(!Object.keys(p.effects).length);assert.equal(g.sharedRulesState.effects.filter(e=>e.kind==='invalid').length,1);
+  assert(!g.playable(p,'atk').some(o=>o.card===code),'Disabled Event must not be offered');assert.deepEqual(p.ev,[]);assert.equal(p.hand.length,1);assert.equal(asks,0);assert(!Object.keys(p.effects).length);assert.equal(g.sharedRulesState.effects.filter(e=>e.kind==='invalid').length,1);
  }
  const named=make({names:['木兎光太郎'],roles:['character']},'self'),p=named.g.turnP;p.hand=['PR-013'];p.agent={choose:async(g,p,r)=>r.options.find(o=>o.value.replace(/\s/g,'')==='木兎光太郎').value};await named.g.enterCharacter(p,'attack','PR-013');assert.equal(named.g.cardName(p,'attack').replace(/\s/g,''),'木兎光太郎');assert(!B.skillAllowed(named.g,p,'PR-013','attack'));assert.equal(named.g.cardName(p,'attack').replace(/\s/g,''),'木兎光太郎','A resolved pre-entry name is not removed');
  for(const target of ['PR-022','P01-006']){
@@ -19,5 +19,5 @@ function make(selector,actor='opponent'){const n={kind:'invalidate_skill',actor,
   await assert.rejects(g.receiveTurn(p),/VERIFIED/);assert(checked);assert.equal(skills,0,'Disabled legacy character cannot pay or draw');
  }
  const f=make({roles:['receive']});const q=f.g.turnP;q.hand=['P03-051'];q.area.receive=['D01-001','D01-001'];let asked=0;q.agent={choose:async()=>{asked++;return true;}};const drop=q.drop.length;await f.g.enterCharacter(q,'receive','P03-051');assert.equal(asked,0);assert.equal(q.drop.length,drop);
- console.log('invalid live: 11 selectors, expiry, common/legacy Event placement, legacy receive/toss without costs, shared passive gating and pre-entry name retention passed');
+ console.log('invalid live: 11 selectors, expiry, disabled Event refusal, legacy receive/toss without costs, shared passive gating and pre-entry name retention passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

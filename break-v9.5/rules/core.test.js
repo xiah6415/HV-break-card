@@ -63,13 +63,20 @@ test('P04-087 bans both rule and skill hand additions only in draw phase',()=>{
  g.playEvent(id);g.endTurn();g.beginTurn(1,'draw');assert.equal(g.drawRule(1).length,0);assert.equal(raw(g,seq(draw()),1),false);
  g.advancePhase('receive');assert.equal(raw(g,seq(draw()),1),true);
 },['1933']);
-test('Skill invalidation permits event placement but resolves no skill',()=>{
+test('Skill invalidation prevents event play and preserves the hand',()=>{
  const g=game();add(g,'D01-009',0,'attack');add(g,'P03-048',0,'deck');
  raw(g,seq({kind:'invalidate_skill',actor:'opponent',duration:'this_turn',selector:{type:'event'}}),1);
- const event=add(g,'P03-096');const before=g.zone(0,'deck').length;
- assert.deepEqual(g.playEvent(event),{played:true,performed:false,invalid:true});
- assert.equal(g.zone(0,'event').includes(event),true);assert.equal(g.zone(0,'deck').length,before);
+ const event=add(g,'P03-096');unchangedAfter(g,()=>g.playEvent(event),IllegalAction);
 },['14','1814']);
+test('P04-084 Karasuno seniors Event cannot be played twice in one turn',()=>{
+ const g=game('receive'),senior=add(g,'P04-011',0,'receive'),first=add(g,'P04-084'),second=add(g,'P04-084');add(g,'D01-009',0,'deck');add(g,'D01-009',0,'deck');
+ assert.equal(g.playEvent(first).performed,true);assert.equal(g.parameter(senior,'receive'),1);
+ unchangedAfter(g,()=>g.playEvent(second),IllegalAction);
+ assert.equal(g.card(second).zone,'0.hand');
+ assert.equal(g.playEvent(add(g,'P01-088')).performed,true,'A differently named Event remains playable');
+ g.endTurn();g.beginTurn(1,'receive');g.endTurn();g.beginTurn(0,'receive');add(g,'D01-009',0,'deck');
+ assert.equal(g.playEvent(second).performed,true);
+},['1934']);
 test('A play-event ban blocks placement and leaves hand intact',()=>{
  const g=game();raw(g,seq(ban('play_event','opponent',{})),1);const id=add(g,'P03-096');unchangedAfter(g,()=>g.playEvent(id),IllegalAction);
 },['14']);
@@ -121,10 +128,10 @@ test('Same-name Turn1 lock applies to another card number of Hinata',()=>{
  assert.equal(g.state.locks.some(l=>l.player===0&&l.name==='日向翔陽'),true);assert.equal(g.zone(0,'event').includes(skill),true);
  g.enter(other,'attack');assert.equal(g.parameter(other,'attack'),1);assert.equal(g.zone(0,'attack').length,4);assert.equal(g.zone(0,'drop').length,0);
 },['1746']);
-test('P04-088 Turn1 lock does not restrict already generated receive watcher',()=>{
+test('P04-088 Turn1 blocks a second play but not its existing receive watcher',()=>{
  const g=game();const attack=add(g,'D04-004',0,'attack');raw(g,seq(num('attack',4)),0,attack);
  const e1=add(g,'P04-088'),e2=add(g,'P04-088');g.playEvent(e1);assert.equal(g.parameter(attack,'attack'),8);
- const result=g.playEvent(e2);assert.equal(result.invalid,true);assert.equal(g.state.effects.filter(e=>e.kind==='watch').length,1);
+ unchangedAfter(g,()=>g.playEvent(e2),IllegalAction);assert.equal(g.state.effects.filter(e=>e.kind==='watch').length,1);
  g.endTurn();g.beginTurn(1,'receive');const r1=add(g,'P04-027',1);g.enter(r1,'receive');assert.equal(g.parameter(r1,'receive'),5);
  const r2=add(g,'P04-026',1);g.enter(r2,'receive');assert.equal(g.parameter(r2,'receive'),4);assert.equal(g.parameter(r1,'receive'),6);
 },['1934']);

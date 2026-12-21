@@ -38,7 +38,7 @@ for(const pay of [true,false]){
  const k=game('receive'),id=add(k,'P03-087');for(let i=0;i<3;i++)add(k,'D01-009','receive');const target=add(k,'P01-006','receive');for(let i=0;i<3;i++)add(k,'D01-009','serve');add(k,'D01-005','serve');for(let i=0;i<4;i++)add(k,'D01-009','deck');
  const choose=k.choose;k.choose=r=>r.kind==='target'&&r.options.includes(target)?[target]:r.kind==='parameter'?'receive':choose(r);
  replay(k,()=>k.playEvent(id));assert.equal(k.parameter(target,'attack'),3);assert.equal(k.parameter(target,'receive'),3);assert.equal(k.zone(0,'drop').length,6);assert.equal(k.zone(0,'hand').length,1);
- const second=add(k,'P03-087'),before=k.zone(0,'deck').length;assert(k.playEvent(second).invalid);assert.equal(k.zone(0,'deck').length,before,'Same-name lock prevents a second skill but still permits Event placement');
+ const second=add(k,'P03-087'),before=k.snapshot();assert.throws(()=>k.playEvent(second),/Event skill is invalid/);assert.deepEqual(k.snapshot(),before,'Same-name lock prevents the second Event play');
 }
 // A Pass applies to the next setter, independently from the optional paid draw.
 for(const [kind,off,paid]of [['serve',2,true],['attack',2,false],['block',2,false],['attack',3,false]]){

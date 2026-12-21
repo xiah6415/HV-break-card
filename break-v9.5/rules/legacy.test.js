@@ -31,8 +31,8 @@ async function check(name,fn){await fn();cases.push({name,passed:true});}
     const before=cards(g);await g.resolve(p,'P04-089','rcv');assert.deepEqual(cards(g),before);
     assert.equal(g.parameter(p,'attack','rcv'),pay?4:2);assert.equal(p.ts.rcv,5);assert.equal(p.drop.length,pay?1:0);
     assert.equal(p.hand.length,pay?2:3);assert.equal(logs.filter(s=>s.includes('抽到')).length,1);assert.equal(logs.filter(s=>s.includes('棄掉')).length,pay?1:0);
-    g.moveCard(p.deck,p.hand,0);assert(bridge.canPlay(g,p,'P04-089','rcv'),'invalid skill still permits Event placement');
-    const prior=copy({deck:p.deck,fx:p.effects});await g.resolve(p,'P04-089','rcv');assert.deepEqual({deck:p.deck,fx:p.effects},prior);
+    g.moveCard(p.deck,p.hand,0);assert(!bridge.canPlay(g,p,'P04-089','rcv'),'same-name Turn1 prevents a second Event');
+    const prior=g.cardSnapshot();await assert.rejects(g.resolve(p,'P04-089','rcv'),/Same-name skill already used this turn/);assert.deepEqual(g.cardSnapshot(),prior);
   });
   await check('No-add restriction skips the draw but preserves target bonuses',async()=>{
     const {g,p}=setup(async(g,p,r)=>{assert.equal(r.kind,'target');return 'receive';});p.hand=['P01-088'];p.deck=['D04-003'];p.restrict.no_add=1;
@@ -48,9 +48,9 @@ async function check(name,fn){await fn();cases.push({name,passed:true});}
     const {g,p}=setup(async(g,p,r)=>{assert.equal(r.kind,'skill');return false;});p.hand=['P04-089'];p.deck=['D04-003'];p.area.receive=['D04-010'];
     assert(bridge.canPlay(g,p,'P04-089','rcv'));await g.resolve(p,'P04-089','rcv');assert.deepEqual(p.hand,['D04-003']);assert.equal(p.ts.rcv,5);
   });
-  await check('Wrong phase and missing hand are excluded; invalid Turn1 Event remains placeable',async()=>{
+  await check('Wrong phase, missing hand and used Turn1 Event are excluded',async()=>{
     const {g,p}=setup(()=>{throw Error('no choice expected');});p.hand=['P01-013','P04-089'];p.ts.used['P04-089']=1;
-    const before=copy({hand:p.hand,deck:p.deck,used:p.ts.used});assert(!bridge.canPlay(g,p,'P01-013','drw'));assert(bridge.canPlay(g,p,'P04-089','rcv'));assert(!bridge.canPlay(g,p,'P01-088','rcv'));
+    const before=copy({hand:p.hand,deck:p.deck,used:p.ts.used});assert(!bridge.canPlay(g,p,'P01-013','drw'));assert(!bridge.canPlay(g,p,'P04-089','rcv'));assert(!bridge.canPlay(g,p,'P01-088','rcv'));
     assert.deepEqual({hand:p.hand,deck:p.deck,used:p.ts.used},before);
   });
   for(const lossAt of ['target','rulesChoice'])await check('Loss during '+lossAt+' retains completed placement/draw/target, with no later write',async()=>{

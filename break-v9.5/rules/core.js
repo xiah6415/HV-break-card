@@ -1093,10 +1093,11 @@ class Kernel {
     legal(this.permission({action:'play_event',player:c.owner,origin:'rule',icons:a.activation_phases}).allowed,'Event play forbidden');
     c.eventPlaySerial=(c.eventPlaySerial||0)+1;this._move(id,c.owner,'event',this._context(id,c.owner),'normal_event_play');
     const choiceStart=this.state.decisions.length,result=this._use(id,{event:true});
+    legal(!result.invalid,'Event skill is invalid');
     // A player may take zero from a genuinely available optional retrieval.
     // No eligible card / forbidden addition still fails before offering a positive count.
     const declinedAvailable=this.state.decisions.slice(choiceStart).some(d=>d.request.kind==='move_count'&&d.request.selectionAction==='retrieve'&&d.request.options.some(n=>Number.isInteger(n)&&n>0));
-    need(result.performed||result.invalid||declinedAvailable,'OPEN-EVENT-NO-CHANGE');
+    need(result.performed||declinedAvailable,'OPEN-EVENT-NO-CHANGE');
     this._emit({type:'event_played',player:c.owner,card:id,origin:'hand',playSerial:c.eventPlaySerial});this._drain();return {played:true,...result};
   }); }
   enter(id,area,{side=false,reason='rule'}={}) { return this._atomic(()=>{const c=this.card(id),ctx=this._context(id,c.owner);

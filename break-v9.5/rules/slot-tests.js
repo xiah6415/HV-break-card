@@ -23,7 +23,7 @@ function setup(catalog,card,mode='positive'){
 }
 function invoke(f){f.reset();return f.k.playEvent(f.id);}
 function testCard(catalog,card){for(const mode of ['positive','one','partial','copies','skip_first','extra','empty','no_add','invalid']){
- const f=setup(catalog,card,mode),{k,id,ids,extra}=f,before=k.snapshot();if(['empty','no_add'].includes(mode)){assert.throws(()=>invoke(f),/OPEN-EVENT-NO-CHANGE/);assert.deepEqual(k.snapshot(),before);continue;}
+ const f=setup(catalog,card,mode),{k,id,ids,extra}=f,before=k.snapshot();if(['empty','no_add','invalid'].includes(mode)){assert.throws(()=>invoke(f),mode==='invalid'?/Event skill is invalid/:/OPEN-EVENT-NO-CHANGE/);assert.deepEqual(k.snapshot(),before);continue;}
  invoke(f);const count=mode==='invalid'?0:mode==='skip_first'?f.group.slots.length-1:mode==='one'?1:Math.min(mode==='partial'?2:3,f.group.slots.length),discards=I.nodes(card.profiles[0]).some(n=>n.kind==='move'&&n.destination==='owner.drop')&&count===3?1:0,added=k.state.events.slice(before.events.length).filter(e=>e.type==='hand_added'&&e.operation==='add_hand');assert.equal(added.length,count,mode+' actual added');assert.equal(new Set(added.map(e=>e.card)).size,count);assert.equal(k.zone(0,'hand').length,count-discards+(extra?1:0));if(extra)assert.equal(k.card(extra).zone,discards?'0.drop':'0.hand','May discard an existing hand card instead of a retrieved card');assert.equal(k.card(id).zone,'0.event');const after=k.snapshot();k.restore(before);invoke(f);assert.deepEqual(k.snapshot(),after,'Slot card replay '+mode);
  }}
 module.exports={codes,setup,invoke,testSlots,testCard};

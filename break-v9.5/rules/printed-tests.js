@@ -21,7 +21,7 @@ function setup(catalog,card,mode='positive'){
 }
 function invoke(f){return f.k.playEvent(f.id);}
 function testCard(catalog,card){for(const mode of ['positive','decreased','decline','unchanged','other_target','wrong_tag','no_receiver','empty_deck','invalid','protected']){
- const f=setup(catalog,card,mode),{k,id,receiver,other}=f,before=k.snapshot(),base=k.card(receiver).printed.parameters.receive;invoke(f);const expected=mode==='wrong_tag'?base:mode==='invalid'?base+3:mode==='decline'||mode==='protected'?base+4:mode==='other_target'?base:base+1;
+ const f=setup(catalog,card,mode),{k,id,receiver,other}=f,before=k.snapshot(),base=k.card(receiver).printed.parameters.receive;if(mode==='invalid'){assert.throws(()=>invoke(f),/Event skill is invalid/);assert.deepEqual(k.snapshot(),before);continue;}invoke(f);const expected=mode==='wrong_tag'?base:mode==='decline'||mode==='protected'?base+4:mode==='other_target'?base:base+1;
  assert.equal(k.parameter(receiver,'receive'),expected,mode);if(other)assert.equal(k.parameter(other,'receive'),k.card(other).printed.parameters.receive+1);assert.equal(k.zone(0,'hand').length,['empty_deck','invalid'].includes(mode)?0:1);assert.equal(k.state.decisions.filter(d=>d.request.kind==='optional').length,['unchanged','wrong_tag','no_receiver','invalid','protected'].includes(mode)?0:1,mode+' optional availability');
  const after=k.snapshot();k.restore(before);invoke(f);assert.deepEqual(k.snapshot(),after,'Print restore card replay '+mode);
  }}
