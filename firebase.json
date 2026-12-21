@@ -42,12 +42,28 @@
     ],
     "rewrites": [
       { "source": "/", "destination": "/break-v9.5/index.html" },
-      { "source": "/index.html", "destination": "/break-v9.5/index.html" }
+      { "source": "/index.html", "destination": "/break-v9.5/index.html" },
+      { "source": "/textui", "destination": "/textui/index.html" },
+      { "source": "/textui/", "destination": "/textui/index.html" }
     ],
     "headers": [
       {
         "source": "/",
         "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      },
+      {
+        "source": "/textui/**",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache" },
+          { "key": "X-Robots-Tag", "value": "noindex" }
+        ]
+      },
+      {
+        "source": "/textui",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache" },
+          { "key": "X-Robots-Tag", "value": "noindex" }
+        ]
       },
       {
         "source": "**/*.html",
