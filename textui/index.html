@@ -1294,6 +1294,22 @@ body.playing .rally-status span{color:#ffd2ae;font-size:11.5px;font-weight:700}
 :root[data-scheme="dark"] body.playing .dock:not([data-mode="modal"]) .hc-opt:hover,:root[data-scheme="dark"] body.playing .dock[data-mode="hand"] .hc-nocard .hc-card:hover{background:#342216;border-color:#e06a24;color:#ffd0aa}
 :root[data-scheme="dark"] body.playing .dock[data-mode="modal"]{background:rgb(18 34 38/.95)!important;border-color:#2d4a50}
 :root[data-scheme="dark"] body.playing .dock[data-mode="modal"] .dock-summary{color:#eef6f6}
+/* 手牌棄牌／支付：候選牌已在手牌列，浮窗只保留提示與確認。 */
+body.playing .dock[data-mode="hand"][data-discard="1"]{max-height:none}
+body.playing .dock[data-mode="hand"][data-discard="1"] .in{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 10px!important;border-radius:12px!important}
+body.playing .dock[data-mode="hand"][data-discard="1"] .dock-head{position:static;display:flex;align-items:center;min-height:0}
+body.playing .dock[data-mode="hand"][data-discard="1"] .dock-summary{display:block!important;flex:1;min-width:0;line-height:1.35}
+body.playing .dock[data-mode="hand"][data-discard="1"] .native-choice>.hc{display:block!important;max-height:none}
+body.playing .dock[data-mode="hand"][data-discard="1"] .hc-head,
+body.playing .dock[data-mode="hand"][data-discard="1"] .hc-effect-text,
+body.playing .dock[data-mode="hand"][data-discard="1"] .hc-grid,
+body.playing .dock[data-mode="hand"][data-discard="1"] .hc-ctx,
+body.playing .dock[data-mode="hand"][data-discard="1"] .hc-timing{display:none!important}
+body.playing .dock[data-mode="hand"][data-discard="1"] .hc-content{display:contents!important;max-height:none!important;overflow:visible!important}
+body.playing .dock[data-mode="hand"][data-discard="1"] .hc-err:empty{display:none!important}
+body.playing .dock[data-mode="hand"][data-discard="1"] .hc-bar{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:6px}
+body.playing .dock[data-mode="hand"][data-discard="1"] .hc-bar .hc-go{margin-left:0;min-height:38px}
+:root[data-scheme="dark"] body.playing .dock[data-mode="hand"][data-discard="1"] .dock-summary{color:#ffd6d2!important}
 </style>
 <script>
 /* 外觀：bk_theme = light（預設）｜dark｜auto（跟隨系統）；在繪製前套用避免閃爍 */
@@ -5956,7 +5972,8 @@ root.BreakEngine={DEF,DECKS,nm,isC,st,short:c=>nm(c).split(' ')[0],val:c=>DEF[c]
     const dock = $('dock'); dock.hidden = false;
     // 面板模式：hand＝只留提示列，直接點手牌／場地；modal＝置中卡片框（手牌以外的卡、調度、攔網組合、完賽）；bar＝精簡按鈕列
     { const r = pending?.req, cardOpts = r ? r.options.filter(o => o.card) : [], handIds = new Set(me.handRefs.map(c => c.id));
-      const mode = game.winner ? (isDesktopRail() ? 'modal' : 'bar') : !r ? 'bar' : courtRequest(r) ? 'court' : !cardOpts.length ? 'bar' : (cardOpts.every(o => handIds.has(o.value)) && !['mulligan','drawResult'].includes(r.kind) && r.input.type !== 'block' && !(r.input.type === 'cards' && r.input.max > 1)) ? 'hand' : 'modal';
+      const handDiscard = !!r && isHandDiscardReq(r) && cardOpts.length>0 && cardOpts.every(o=>handIds.has(o.value));
+      const mode = game.winner ? (isDesktopRail() ? 'modal' : 'bar') : !r ? 'bar' : courtRequest(r) ? 'court' : !cardOpts.length ? 'bar' : handDiscard || (cardOpts.every(o => handIds.has(o.value)) && !['mulligan','drawResult'].includes(r.kind) && r.input.type !== 'block' && !(r.input.type === 'cards' && r.input.max > 1)) ? 'hand' : 'modal';
       const quickOpt = isDesktopRail() && !!r && !cardOpts.length && ['single','number'].includes(r.input.type);
       const quickCard = isDesktopRail() && !!r && !!cardOpts.length && r.input.type === 'cards' && r.input.max === 1 && !r.input.ordered && !['mulligan','drawResult','revealResult'].includes(r.kind);
       dock.dataset.mode = mode; document.body.dataset.dock = mode; dock.dataset.effect = r?.source ? '1' : '0';

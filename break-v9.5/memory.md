@@ -2124,3 +2124,12 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - `core.test.js` 55 案、有限事件 173 案、候選 39 案、`legacy.test.js` 15 案、`invalid-live`、`maximum` 及其 live/Undo、`match.test.js` 通過；`build.py`、`fuzz.js` 3,000 場、`test.js 300` 通過。舊 `finite-e2e.js` 使用已移除的 `BreakEngine.Game`，無法在現行介面執行，未作為發布門檻。
 - `/textui` 8 段 inline script 語法通過；本機瀏覽器實際按「抽牌」與「確認本球失分」後直接進入第 2 球，牌桌可見且 `turnScreen.hidden=true`。獨立 Hosting 包部署 `/textui/` SHA256 `e1ec79cc6e3abea06b3fbe2377371f3c18038e2141b3592244276f7679b94351`，正式 `/` SHA256 保持 `6ccf597ce4d2da9151b06d5e5cd69dd29a02f4d13542ae2765afd1460bbd4695`。
 - 正式規則發布後將新 `pilot-runtime.js` 精確替換進 `/textui`，故測試頁亦使用本次 Turn1 修正。最終 GitHub master `3327c6d`，Hosting 三入口逐位元核對：`/` 與 `/break-v9.5/` 同為 SHA256 `e4ee4e58b484595970162781bf32bb9d831e80729c84ae0896e08338ffb7cb35`；`/textui/` 為 SHA256 `b103d89b9b02250f3387923a4e9b0ea314a7fc44f0bbf620496ef189b8b9f06a`。
+
+## 2026-12-22 Codex — `/textui` 手機棄牌面板
+
+### 計畫
+- 依使用者手機截圖定位手牌棄牌／支付費用時浮窗過大、遮住手牌的排版問題；只修改測試頁介面。
+
+### 結果與測試
+- `textui/index.html` 對所有候選牌都在我方手牌的棄牌／支付請求採用手牌選擇模式，包括一次選多張。提示與確認留在精簡操作列，去掉重複來源卡說明、候選卡格及空白區；仍保留手牌亮框、清除與確認。
+- 本機瀏覽器以 390×844、320×568 的棄牌請求畫面檢查，點選手牌後「支付 1 張牌」可用且操作列與手牌都在視窗內；8 段 inline script 語法及 `git diff --check` 通過。未修改牌局規則，故不重跑牌局測試。
