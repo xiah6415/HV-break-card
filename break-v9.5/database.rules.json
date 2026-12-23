@@ -1,5 +1,39 @@
 {
   "rules": {
+    "uiUsageVisits": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid && !newData.exists()",
+        "$visit": {
+          ".write": "auth != null && auth.uid == $uid && (!data.exists() || !newData.exists())",
+          ".validate": "newData.hasChildren(['ui','openedAt'])",
+          "ui": { ".validate": "newData.val() == 'classic' || newData.val() == 'textui'" },
+          "openedAt": { ".validate": "newData.isNumber() && newData.val() == now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "uiUsageMatches": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid && !newData.exists()",
+        "$match": {
+          ".write": "auth != null && auth.uid == $uid && (!data.exists() || data.child('status').val() != 'finished' || !newData.exists())",
+          ".validate": "newData.hasChildren(['ui','mode','startedAt','updatedAt','progressAt','status','phase','rally','decision']) && newData.child('updatedAt').val() == now && (!data.exists() || (newData.child('startedAt').val() == data.child('startedAt').val() && newData.child('ui').val() == data.child('ui').val() && newData.child('mode').val() == data.child('mode').val()))",
+          "ui": { ".validate": "newData.val() == 'classic' || newData.val() == 'textui'" },
+          "mode": { ".validate": "newData.val() == 'solo' || newData.val() == 'online'" },
+          "startedAt": { ".validate": "newData.isNumber() && (data.exists() || newData.val() == now)" },
+          "updatedAt": { ".validate": "newData.isNumber() && newData.val() == now" },
+          "progressAt": { ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= newData.parent().child('startedAt').val()" },
+          "status": { ".validate": "newData.val() == 'playing' || newData.val() == 'left' || newData.val() == 'finished'" },
+          "phase": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,32}$/)" },
+          "request": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,32}$/)" },
+          "rally": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9999" },
+          "decision": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999999" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     ".read": false,
     ".write": false,
     "presence": {

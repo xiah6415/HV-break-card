@@ -1037,7 +1037,7 @@ body.playing[data-spectating="1"] .rally-status{animation:none!important;transfo
     </section>
     </div>
     <div class="setup-actions solo-only" id="setupActions"><span id="startHint" class="sub">請先選擇牌組</span><button class="btn" id="startBtn" type="button" disabled>開始對戰</button></div>
-    <footer class="sub" id="usageFooter" style="grid-column:1/-1;text-align:center;padding:12px 8px;line-height:1.7">本系統僅供牌友交流與研究使用，非商業用途。<br>喜歡這款遊戲，也歡迎至店家支持實體卡牌。<br><button class="chip" id="footerAgreement" type="button">玩家使用與資料聲明</button></footer>
+    <footer class="sub" id="usageFooter" style="grid-column:1/-1;text-align:center;padding:12px 8px;line-height:1.7">本系統僅供牌友交流與研究使用，非商業用途。<br>喜歡這款遊戲，也歡迎至店家支持實體卡牌。<br><button class="chip" id="footerAgreement" type="button">玩家使用與資料聲明</button><br><label style="display:inline-flex;align-items:center;gap:6px;margin-top:9px"><input type="checkbox" id="usageConsent">同意傳送匿名介面使用與完賽統計</label><br><span>僅記錄新版／舊版、單人／多人、對局階段與最後操作時間；不記錄牌組、卡片或聊天。可隨時取消並刪除本裝置統計。</span><br><span id="usageConsentStatus" role="status"></span></footer>
   </section>
 
   <section id="game" hidden>
@@ -5544,7 +5544,7 @@ root.BreakEngine={DEF,DECKS,nm,isC,st,short:c=>nm(c).split(' ')[0],val:c=>DEF[c]
   $('menuBtn').onclick=openGameMenu;
   $('sheet').addEventListener('click',e=>{if(e.target.id==='mWatchLink'){const u=new URL(location.href);u.searchParams.set('online','1');u.searchParams.set('room',OL.roomId);u.searchParams.set('watch','1');Promise.resolve().then(()=>navigator.clipboard.writeText(u.href)).then(()=>{if($('mWatchLink'))$('mWatchLink').textContent='觀戰連結已複製';}).catch(()=>{openSheet('<h3>觀戰連結</h3><p>複製以下連結邀請朋友觀戰，進場前會顯示提醒。</p><input aria-label="觀戰連結" readonly value="'+esc(u.href)+'">');});}if(e.target.id==='mRecords')openMatchRecords();if(e.target.id==='mRestart'){closeSheet();restartSolo();}if(e.target.id==='mSurrender')confirmGameAction('surrender');if(e.target.id==='mHome'||e.target.id==='mSetup'||e.target.id==='mLeave')confirmGameAction('home');});
 
-  function backToSetup() { cancelHandPress();heldHand=null;courtParamOpen=null;courtNextTarget=null;$('courtParamPicker').hidden=true;presentation.reset();priorStatuses=null;statusToastUntil=0;$('hintToast').hidden=true;clearTimeout(hintToastTimer);persistSolo(false);nativeWidget?.destroy();nativeWidget=null;session?.stop(); session = null; game = null; pending = null; turnNotice = null; renderTransition(); $('game').hidden = true; $('dock').hidden = true;$('tableTools').hidden=true; $('tbtns').hidden = true; $('setup').hidden = false; $('modebar').hidden = false; document.body.classList.remove('playing'); delete document.body.dataset.dock; }
+  function backToSetup() { window.BreakUsageTelemetry?.leave(); cancelHandPress();heldHand=null;courtParamOpen=null;courtNextTarget=null;$('courtParamPicker').hidden=true;presentation.reset();priorStatuses=null;statusToastUntil=0;$('hintToast').hidden=true;clearTimeout(hintToastTimer);persistSolo(false);nativeWidget?.destroy();nativeWidget=null;session?.stop(); session = null; game = null; pending = null; turnNotice = null; renderTransition(); $('game').hidden = true; $('dock').hidden = true;$('tableTools').hidden=true; $('tbtns').hidden = true; $('setup').hidden = false; $('modebar').hidden = false; document.body.classList.remove('playing'); delete document.body.dataset.dock; }
 
   function publicLogText(e){const phase={setup:'調度',draw:'抽牌',receive:'接球',toss:'舉球',attack:'攻擊',serve:'發球',block:'攔網',end:'回合結束',loss_set:'失分',interval:'下一球準備'}[e.phase]||e.phase||'';const at=e.turn!=null?`【${e.rally?'第'+e.rally+'球・':''}回合${e.turn}・${phase}】`:'';return at+publicLogBody(e);}
   function publicLogBody(e) {
@@ -5617,9 +5617,9 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
         const same=pending&&view.request?.requestId===pending.req.requestId&&view.request?.epoch===pending.req.epoch;game=board;if(!same)pending=null;turnNotice=null;
         art.preload(view.players.flatMap(p=>[...(Array.isArray(p.hand)?p.hand:[]),...p.court,...p.event,...p.drop]).map(c=>c.cardNo)).catch(()=>{});
         skillResults=view.publicLog.filter(e=>e.type==='skill_resolved'&&e.turn===view.turn.id).slice(-2);const checkpoint=persistSolo(true);
-        logBuf=view.publicLog.map(e=>[publicLogText(e), '']);captureMatchRecord(view,checkpoint);render();if(OL.inGame&&session.last?.undo?.pending){presentation.reset();$('hintToast').hidden=true;clearTimeout(hintToastTimer);}if(!isSpectating())presentation.observe(view);noticeStatuses(board,view);
+        logBuf=view.publicLog.map(e=>[publicLogText(e), '']);captureMatchRecord(view,checkpoint);if(!isSpectating())window.BreakUsageTelemetry?.board(view,OL.inGame?'online':'solo');render();if(OL.inGame&&session.last?.undo?.pending){presentation.reset();$('hintToast').hidden=true;clearTimeout(hintToastTimer);}if(!isSpectating())presentation.observe(view);noticeStatuses(board,view);
       },
-      onRequest(req) {presentation.request(req);pending={req};if(req.kind==='parameter')courtParamOpen=null;else courtNextTarget=null;setDockCollapsed(false);render();soloSelection=null;if(!courtUndoing&&courtRequest(req)==='target'&&req.input.min===1&&req.input.max===1&&req.options.length===1){queueMicrotask(()=>{if(pending?.req.requestId===req.requestId&&pending.req.epoch===req.epoch)nativeAnswer([req.options[0].value]);});}},
+      onRequest(req) {if(!isSpectating())window.BreakUsageTelemetry?.request(req);presentation.request(req);pending={req};if(req.kind==='parameter')courtParamOpen=null;else courtNextTarget=null;setDockCollapsed(false);render();soloSelection=null;if(!courtUndoing&&courtRequest(req)==='target'&&req.input.min===1&&req.input.max===1&&req.options.length===1){queueMicrotask(()=>{if(pending?.req.requestId===req.requestId&&pending.req.epoch===req.epoch)nativeAnswer([req.options[0].value]);});}},
       onNotice(board,data,resolve) {if(hintMode()!=='normal'&&['serve','turn'].includes(data.type)){briefNotice(data);queueMicrotask(resolve);return;}turnNotice={data,resolve,game:board};render();},
       onError(err) {pending=null;turnNotice=null;logBuf.push(['發生錯誤：'+err.message,'lost']);render();$('runtimeStatus').hidden=false;$('runtimeStatus').textContent='❌ '+err.message;console.error(err);}
     };
@@ -5951,5 +5951,6 @@ session = new BreakMatchPilot.TableSession({id:'table-'+Date.now()+'-'+(++tableS
 })();
 </script>
 
+<script type="module" src="/break-v9.5/usage-telemetry.js"></script>
 </body>
 </html>
