@@ -2144,3 +2144,16 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
 - 正式首頁與 `/textui/` 底部加入分開勾選的匿名統計同意；同意後才建立匿名 Firebase 身份並記錄進頁、對局玩家場次、完賽或離開、階段、操作種類與低頻進度／心跳。觀戰不計入對局；不送牌組、卡片、聊天或暱稱。取消後停送並刪除該裝置的兩類紀錄，失敗會在下次開頁重試。
 - `tools/ui-usage-report.cjs` 可彙整近 1–90 天新舊介面的使用比例、單人／多人完賽率及可能中斷的最後階段；`tools/UI_USAGE.md` 說明指標定義與限制。僅有勾選者的資料，既有歷史不能回補。
 - `python3 build.py`、兩份 HTML 內嵌腳本與統計模組語法、報表測試、JSON 格式、`git diff --check` 通過。Firebase Database 規則已上線；實際以兩個匿名測試身份驗證本人寫入、跨人／公開讀取拒絕、額外欄位拒絕、完賽鎖定與整批刪除，共 9 項通過，並刪除測試帳號／紀錄。瀏覽器在正式 `/textui/` 勾選、啟用、取消及刪除成功；取消後報表回到 0。正式 `/`、`/textui/`、統計模組與本機 SHA256 一致。未動牌局規則，沒有重跑牌局 fuzz。
+
+## 2026-12-24 Claude — 日常檢查（計畫）
+- 目標：檢查 master `888ae32` 健康度，不改牌局程式、不部署。項目：建置產物是否與 repo 一致、全套 Node 回歸、fuzz 3,000、`test.js 300`、首頁與 `/textui` 瀏覽器冒煙、審查最新使用統計 commit、線上站 SHA256 比對（視網路權限）。
+- 測試於 repo 外的副本執行，避免建置產物污染工作樹。
+
+### 結果（離線部分；未改程式、未部署）
+- 通過：`build.py` 重建後 `index.html`／`pilot-runtime.js` 與 repo 逐位元一致；fuzz 3,000 局（分 4 片）；`test.js` 六組各 300 局；`qa-play.js 2` 0 異常；`e2e.js` 三寬度各 3 局；`/` 與 `/textui/` 於 1440／390／320 開局無錯誤、無缺檔、無橫向溢出；兩頁重整後自動續局且對局 ID 不變。Firebase 模擬器權限測試 12 支中 11 支通過。
+- 回歸 216 個測試檔：204 通過、12 失敗。
+  - 5 個自 `c5243b9`（同名 Turn1 事件修正）起失敗，斷言仍寫舊規則：`events-timing`、`skill-basics`、`rules/entry`、`rules/finite-undo`、`rules/slot-live`。
+  - 6 個在 `b78ffa3`（12/19）已失敗，原因未逐一追查：`draw-effects.test.cjs`、`rules/block-skill-feedback`、`rules/modules`、`rules/one-touch-choice`、`rules/primitive-audit`、`rules/request-presentation-match`。
+  - 1 個為環境缺 `firebase-tools`：`hosting-assets.test.cjs`。
+- 未能執行：`multiplayer/replay-rules.test.mjs`（需 `empty-room-e2e` 先產生 `/tmp/break-replay.json`）、`replay-e2e.js`（需本機 8123 伺服器）。`solo-save-e2e.js` 失敗，於 `b82644a`、`b78ffa3` 同樣失敗；其中 Undo 斷言早於 12/15「一次撤回整段操作」的改動。
+- **待修 bug（`888ae32` 引入，`usage-telemetry.js` 的 `flush()`）**：單人局重整續局時對局 ID 不變，但 `created` 歸零，改用 `set()` 寫入新的 `startedAt`；資料庫規則要求 `startedAt` 不變，模擬器實測 PERMISSION_DENIED。該局後續進度與完賽都寫不進去，20 分鐘後被報表算成中斷，完賽率會偏低。同樣欄位改用 `update()`（不送 `startedAt`）實測可寫入。建議：先讀紀錄是否存在，存在則 `update()`；修正前的完賽率不要拿來下結論。
