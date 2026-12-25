@@ -2157,3 +2157,4 @@ Xiah 要跟 AI 對打的網頁版模擬器，可跨裝置使用 → 純前端（
   - 1 個為環境缺 `firebase-tools`：`hosting-assets.test.cjs`。
 - 未能執行：`multiplayer/replay-rules.test.mjs`（需 `empty-room-e2e` 先產生 `/tmp/break-replay.json`）、`replay-e2e.js`（需本機 8123 伺服器）。`solo-save-e2e.js` 失敗，於 `b82644a`、`b78ffa3` 同樣失敗；其中 Undo 斷言早於 12/15「一次撤回整段操作」的改動。
 - **待修 bug（`888ae32` 引入，`usage-telemetry.js` 的 `flush()`）**：單人局重整續局時對局 ID 不變，但 `created` 歸零，改用 `set()` 寫入新的 `startedAt`；資料庫規則要求 `startedAt` 不變，模擬器實測 PERMISSION_DENIED。該局後續進度與完賽都寫不進去，20 分鐘後被報表算成中斷，完賽率會偏低。同樣欄位改用 `update()`（不送 `startedAt`）實測可寫入。建議：先讀紀錄是否存在，存在則 `update()`；修正前的完賽率不要拿來下結論。
+- 線上站（2026-12-25 UTC 查核）：master 仍為 `888ae32`；`/`、`/break-v9.5/`、`/textui/`、統計／連線模組、`card-library.json` 與抽查 1 張卡圖皆 200 且 SHA256 與 repo 一致；`memory.md`、資料庫規則、demo、`firebase.json`、報表工具皆 404。未查：Firebase 用量／流量（此環境無登入）、線上資料庫規則版本、線上多人連線。
