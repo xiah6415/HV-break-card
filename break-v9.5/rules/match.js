@@ -2,7 +2,8 @@
 'use strict';
 const StatusView=require('./status-view');
 const ParameterView=require('./parameter-view');
-const {Kernel,distinctNameOptions}=require('./core');
+const {Kernel,distinctNameOptions,IllegalAction}=require('./core');
+const {cloneState,cloneLog}=require('./state-clone');
 const runtime=require('./runtime-data.json');
 const library=require('../card-library');
 const host=require('./host-contract');
@@ -27,6 +28,18 @@ class Boundary extends Error {constructor(request,state){super('Decision boundar
 // Presentation boundaries wrap the unchanged rules draw. Existing catalog fingerprints
 // and saves remain valid; only explicitly enabled new matches add these decisions.
 class InteractiveKernel extends Kernel {
+ // Same transaction as Kernel._atomic, with a shared-data checkpoint for rollback.
+ _atomic(fn){
+  this._requireIdle('Reentrant settlement is not allowed');const saved=cloneState(this.state);this.busy=true;
+  try{const result=fn();this.assertState();this.state.revision++;return result;}catch(e){this.state=saved;throw e;}finally{this.busy=false;this.depth=0;this.draining=false;}
+ }
+ _requireIdle(message){if(this.busy)throw new IllegalAction(message);}
+ // Internal checkpoints share frozen data: never expose or edit them. Public
+ // snapshot()/restore() keep returning and taking fully independent copies.
+ checkpoint(){this._requireIdle('Snapshot requires a settlement boundary');return cloneState(this.state);}
+ rewind(checkpoint){this.adopt(cloneState(checkpoint));}
+ // Takes ownership of a checkpoint that nobody else will use again.
+ adopt(checkpoint){this._requireIdle('Restore requires a settlement boundary');const old=this.state;this.state=checkpoint;try{this.assertState();}catch(e){this.state=old;throw e;}}
  _draw(player,n,ctx,origin='skill',operation='draw'){
   const interactive=origin==='skill'&&n>0&&this.state.match?.interactiveDraws&&this.state.match.wantsAck[player];
   if(!interactive)return super._draw(player,n,ctx,origin,operation);
@@ -78,7 +91,7 @@ class Match {
   if(this._cursor<this._answers.length){const a=this._answers[this._cursor++];if(a.signature!==sig&&!(this._opponentEffectChoice(actor,origin,source)&&migratedLossSignature(a.signature,sig)))throw Error('Replay decision diverged: '+kind);return copy(a.value);}
   // A suspended choice is a transaction boundary, not a public mid-operation
   // snapshot; the immutable step baseline + answer tape resumes it atomically.
-  throw new Boundary(r,copy(this._kernel.state));
+  throw new Boundary(r,cloneState(this._kernel.state));
  }
  _eventChoicePossible(answer){
   const probe=new InteractiveKernel({catalog:runtime.catalog,ruleIds:runtime.ruleIds,fingerprint:runtime.fingerprint,mode:'live',practiceDrawBeforeReceive:true}),base=this._eventPreview.base,id=this._eventPreview.id,prefix=[...this._eventPreview.answers,copy(answer)],budget={left:256};
@@ -92,7 +105,7 @@ class Match {
    yield* [...r.options].reverse();
   }
   function possible(answers){
-   if(--budget.left<0)throw Error('Event choice preflight limit');probe.restore(base);let cursor=0;
+   if(--budget.left<0)throw Error('Event choice preflight limit');probe.rewind(base);let cursor=0;
    probe.choose=r=>{if(cursor<answers.length)return copy(answers[cursor++]);throw new NeedChoice(r);};
    try{probe.playEvent(id);return true;}catch(e){if(e instanceof NeedChoice){for(const value of choices(e.request))if(possible([...answers,value]))return true;return false;}if(e.code==='ILLEGAL_ACTION'||e.code==='REQUIRES_REVIEW'&&e.message==='OPEN-EVENT-NO-CHANGE')return false;throw e;}
   }
@@ -121,13 +134,13 @@ class Match {
   for(let loops=0;loops<2000;loops++){
    if(this._m.pending||this._m.phase==='finished')return;
    const cont=this._m.continuation;
-   const baseline=cont?cont.baseline:this._kernel.snapshot();
-   const meta={history:copy(this._m.history),decisionIndex:this._m.decisionIndex};
+   const baseline=cont?cont.baseline:this._kernel.checkpoint();
+   const meta={history:cloneLog(this._m.history),decisionIndex:this._m.decisionIndex};
    this._answers=cont?copy(cont.answers):[];this._cursor=0;
-   this._kernel.restore(baseline);Object.assign(this._m,meta,{pending:null,continuation:null});
+   this._kernel.rewind(baseline);Object.assign(this._m,meta,{pending:null,continuation:null});
    this._kernel.choose=req=>this._native(req);
    try{this._step();if(this._kernel.state.forcedLoss){const lost=this._kernel.state.forcedLoss;delete this._kernel.state.forcedLoss;this._lose(lost.reason);}else if(this._kernel.state.keywordOutgoing?.turn===this._kernel.state.turn.id&&this._kernel.state.turn.phase==='end'&&this._m.pc!=='turnEnd'){this._kernel.advancePhase('end');this._m.outgoingType='attack';this._next('turnEnd');}else if(this._kernel.state.turn.phase==='draw'&&['blockEvent','blockJudge'].includes(this._m.pc)){this._cleanupSides(this._m.actor);this._next('drawAck');}if(this._cursor!==this._answers.length)throw Error('Unconsumed replay answers');}
-   catch(e){if(!(e instanceof Boundary))throw e;this._kernel.restore(e.state);Object.assign(this._m,meta,{pending:e.request,continuation:{baseline,answers:this._answers}});return;}
+   catch(e){if(!(e instanceof Boundary))throw e;this._kernel.adopt(e.state);Object.assign(this._m,meta,{pending:e.request,continuation:{baseline,answers:this._answers}});return;}
   }
   throw Error('Match transition limit');
  }
@@ -143,17 +156,17 @@ class Match {
  }
  _lose(reason){this._m.loser=this._m.actor;this._m.lossReason=reason;this._next(this._m.wantsAck[this._m.actor]?'lossConfirm':'lossResolve');}
  _param(p,area){const id=this._kernel.top(p,area);return id?this._kernel.parameter(id,area):0;}
- _probe(fn){const saved=this._kernel.snapshot(),choose=this._kernel.choose;this._kernel.choose=r=>{
+ _probe(fn){const saved=this._kernel.checkpoint(),choose=this._kernel.choose;this._kernel.choose=r=>{
    if(r.groupChoices)return r.groupChoices.flatMap(g=>g.ids.slice(0,g.count));
    if(r.groupConstraints){const pick=[];const search=start=>{if(pick.length===r.count)return true;for(let i=start;i<r.options.length;i++){pick.push(r.options[i]);if(this._kernel._retrieveCompatible(pick,r.groupConstraints)&&search(i+1))return true;pick.pop();}return false;};return search(0)?pick:[];}
    return r.count!=null?r.options.slice(0,r.count):r.options.includes(true)?true:r.options.length&&r.options.every(Number.isInteger)?Math.max(...r.options):r.options[0];
-  };try{return fn();}catch(e){if(e.code==='ILLEGAL_ACTION'||e.code==='REQUIRES_REVIEW'&&e.message==='OPEN-EVENT-NO-CHANGE')return false;throw e;}finally{this._kernel.restore(saved);this._kernel.choose=choose;}}
+  };try{return fn();}catch(e){if(e.code==='ILLEGAL_ACTION'||e.code==='REQUIRES_REVIEW'&&e.message==='OPEN-EVENT-NO-CHANGE')return false;throw e;}finally{this._kernel.adopt(saved);this._kernel.choose=choose;}}
  _playable(p){const k=this._kernel,phase=k.state.turn.phase;return [...this._zone(p,'hand')].filter(id=>{const pr=k.profile(id),a=pr.activation;if(!pr.runtime_approved||!['event','active'].includes(a?.skill_type))return false;if(pr.limit&&k.state.locks.some(l=>l.player===p&&l.turn===k.state.turn.id&&l.name===k.effectiveName(id)))return false;if(!a.activation_phases.includes(phase))return false;const result=this._probe(()=>k.card(id).printed.type==='event'?k.playEvent(id):k.useSkill(id));return !!result&&(result.performed||result.played);});}
  _event(next){const p=this._m.actor,opts=this._playable(p);if(!opts.length){
   // Consume an already-recorded empty numeric window from a pre-update snapshot,
   // without creating that window for new play or replay.
   if(this._m.mode==='numeric'&&this._cursor<this._answers.length)this._ask('event',p,{type:'single'},[null]);
-  this._next(next);return;}const id=this._ask('event',p,{type:'single'},[...opts,null]);if(id===null){this._next(next);return;}if(this._kernel.card(id).printed.type==='event'){this._eventPreview={base:this._kernel.snapshot(),id,answers:[]};try{this._kernel.playEvent(id);}finally{this._eventPreview=null;}}else this._kernel.useSkill(id);}
+  this._next(next);return;}const id=this._ask('event',p,{type:'single'},[...opts,null]);if(id===null){this._next(next);return;}if(this._kernel.card(id).printed.type==='event'){this._eventPreview={base:this._kernel.checkpoint(),id,answers:[]};try{this._kernel.playEvent(id);}finally{this._eventPreview=null;}}else this._kernel.useSkill(id);}
  _pick(role,kind,next){const p=this._m.actor,ids=this._cards(p,role);if(!ids.length){this._lose('沒有能'+({serve:'發球',receive:'接球',toss:'舉球',attack:'攻擊'}[role])+'的角色');return;}const entrySkillIds=ids.filter(id=>this._probe(()=>{const n=this._kernel.state.publicLog.length;this._kernel.enter(id,role);return this._kernel.state.publicLog.slice(n).some(e=>e.type==='skill_resolved'&&e.source===id);}));const id=this._ask(kind,p,{type:'single'},ids,entrySkillIds.length?{entrySkillIds}:{});this._kernel.enter(id,role);this._m.roleTotals[p][role]=this._param(p,role);this._next(next);}
  _blockMax(p){const k=this._kernel;return [3,2,1].find(n=>k.permission({action:'enter_character',player:p,origin:'rule',role:'center_blocker',entryOrigin:'hand',entryCount:(k.state.turn.blockEntries?.[p]||0)+n,entryCounts:k._entryCounts(p,'hand',n),name:'',printed:{position_tags:[],parameters:{receive:'dash'}}}).allowed)||0;}
  _blockLegal(p,answer){const k=this._kernel,ids=answer?.cards;if(!Array.isArray(ids)||!ids.length||ids.length>this._blockMax(p)||new Set(ids).size!==ids.length||!ids.includes(answer.center)||!ids.every(id=>this._cards(p,'block').includes(id)))return false;return distinctNameOptions(ids.map(id=>k.entryNames(id))).length>0;}
@@ -237,11 +250,11 @@ class Match {
   if(command?.kind!=='loss')throw Error('UNSUPPORTED_COMMAND');
   const r=this._m.pending;
   if(!r||!r.canLoss||this._opponentEffectChoice(r.actor,r.origin,r.source)||command.matchId!==r.matchId||command.requestId!==r.requestId||command.epoch!==this.epoch||command.actor!==r.actor)throw Error('INVALID_OR_STALE_COMMAND');
-  const baseline=this._kernel.snapshot();
+  const baseline=this._kernel.checkpoint();
   try{
    this._m.history.push({kind:'loss',actor:r.actor,origin:'game',signature:signature(r),value:{loss:true}});this._m.decisionIndex++;
    delete this._m.manualAction;delete this._m.manualReturnPc;this._m.loser=r.actor;this._m.lossReason='主動 Loss（放棄這球）';this._m.pending=null;this._m.continuation=null;this._next('lossResolve');this._pump();return this.view(r.actor);
-  }catch(e){this._kernel.restore(baseline);throw e;}
+  }catch(e){this._kernel.adopt(baseline);throw e;}
  }
  _manual(command){
   const r=this._m.pending,k=this._kernel,action=copy(command.action??null);
@@ -255,10 +268,10 @@ class Match {
   if(action.kind==='draw'&&!this._zone(player,'deck').length)throw Error('EMPTY_DECK');
   if(action.kind==='discard'&&(!this._zone(player,'hand').length||player===r.actor&&!ref||ref&&(!c||c.incarnation!==ref.incarnation||c.zone!==player+'.hand')))throw Error('INVALID_MANUAL_CARD');
   if(action.kind==='discard'&&player!==r.actor&&ref)throw Error('AFFECTED_PLAYER_MUST_CHOOSE');
-  const saved=k.snapshot();
-  try{this._m.history.push({kind:'manual',actor:r.actor,origin:'manual',signature:signature(r),value:copy(action)});this._m.decisionIndex++;this._m.manualAction=action;this._m.manualReturnPc=this._m.pc;this._m.pending=null;this._m.continuation=null;this._next('manualApply');this._pump();return this.view(r.actor);}catch(e){k.restore(saved);throw e;}
+  const saved=k.checkpoint();
+  try{this._m.history.push({kind:'manual',actor:r.actor,origin:'manual',signature:signature(r),value:copy(action)});this._m.decisionIndex++;this._m.manualAction=action;this._m.manualReturnPc=this._m.pc;this._m.pending=null;this._m.continuation=null;this._next('manualApply');this._pump();return this.view(r.actor);}catch(e){k.adopt(saved);throw e;}
  }
- dispatch(answer){const r=this._m.pending;if(!host.validateAnswer(r,answer)||answer.epoch!==this.epoch||r.input.type==='block'&&!this._blockLegal(r.actor,answer.value))throw Error('INVALID_OR_STALE_ANSWER');const baseline=this._kernel.snapshot();try{const a={signature:signature(r),value:copy(answer.value)};this._m.history.push({kind:r.kind,actor:r.actor,origin:r.origin,...a});this._m.decisionIndex++;this._m.continuation.answers.push(a);this._m.pending=null;this._pump();return this.view(answer.actor);}catch(e){this._kernel.restore(baseline);throw e;}}
+ dispatch(answer){const r=this._m.pending;if(!host.validateAnswer(r,answer)||answer.epoch!==this.epoch||r.input.type==='block'&&!this._blockLegal(r.actor,answer.value))throw Error('INVALID_OR_STALE_ANSWER');const baseline=this._kernel.checkpoint();try{const a={signature:signature(r),value:copy(answer.value)};this._m.history.push({kind:r.kind,actor:r.actor,origin:r.origin,...a});this._m.decisionIndex++;this._m.continuation.answers.push(a);this._m.pending=null;this._pump();return this.view(answer.actor);}catch(e){this._kernel.adopt(baseline);throw e;}}
  snapshot(){const s=this._kernel.snapshot();s.match.rng=copy(s.rng);return s;}
  restore(snapshot){
   const old=snapshot?.fingerprint,legacy=(old===PRE_BATCH_FINGERPRINT&&!snapshot.match?.multiSelectV2||old===PRE_RETRIEVE_FINGERPRINT||old===PRE_PAYMENT_PREVIEW_FINGERPRINT)&&snapshot.match?.catalogFingerprint===old&&snapshot.match?.rulesVersion===old;

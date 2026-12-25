@@ -10,6 +10,7 @@
 (function (root) {
 'use strict';
 const H = typeof module !== 'undefined' && module.exports ? require('./host-choice') : root.BreakHostChoice;
+const {cloneState} = typeof module !== 'undefined' && module.exports ? require('./rules/state-clone') : root.BreakStateClone;
 const Learned = typeof module !== 'undefined' && module.exports ? require('./ai-learning/network') : root.BreakLearnedValue;
 const activeModel = typeof module !== 'undefined' && module.exports ? require('./ai-learning/active-model.json') : null;
 let valueContext=null;
@@ -31,9 +32,10 @@ const ball = m => K(m).state.ball;
 
 // ---------- 複製與資訊遮蔽
 function rng(seed) { let w = seed >>> 0; return () => { w = (w + 0x6D2B79F5) >>> 0; let t = w; t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function clone(m) {
+// deep: also copy the continuation baseline, needed when the copy will be masked.
+function clone(m, deep=false) {
   const c = Object.create(Object.getPrototypeOf(m)), k = Object.create(Object.getPrototypeOf(m._kernel));
-  Object.assign(k, m._kernel); k.state = JSON.parse(JSON.stringify(m._kernel.state)); k.depth = 0; k.draining = false; k.busy = false;
+  Object.assign(k, m._kernel); k.state = cloneState(m._kernel.state, deep); k.depth = 0; k.draining = false; k.busy = false;
   Object.assign(c, { _kernel: k, epoch: m.epoch, _identity: m._identity, _answers: [], _cursor: 0, _eventPreview: null });
   return c;
 }
@@ -57,7 +59,7 @@ function hideUnknown(m, me, seed) {
     state.match.seed=seed>>>0;if(state.match.rng)state.match.rng={...state.rng};
   }
 }
-function simulation(m,me,seed){const c=clone(m);hideUnknown(c,me,seed);return c;}
+function simulation(m,me,seed){const c=clone(m,true);hideUnknown(c,me,seed);return c;}
 
 // ---------- 靜態評分（自己視角）
 const handValue = n => W.hand * Math.min(n, W.handCap) + W.handExtra * Math.max(0, n - W.handCap);
